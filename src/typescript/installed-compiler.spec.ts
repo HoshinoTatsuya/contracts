@@ -33,10 +33,10 @@ const COMPILERS: ReadonlyArray<readonly [string, string]> = [
 const SOURCES: Readonly<Record<string, string>> = {
   'src/proto.ts': "export type Proto = 'http' | 'https';\nexport const PREFIX = 'svc';\n",
   'src/dto.ts': [
-    // Data, not prose: a comment in Cyrillic letters (U+0400 block; it reads "Cyrillic before declarations:
+    // Data, not prose: a comment in Greek letters (U+0370 block; it reads "Greek before the declarations:
     // positions and strings are in UTF-16 units"), so that two-byte UTF-8 characters precede the
     // declarations and byte offsets diverge from UTF-16 offsets.
-    '// \u043a\u0438\u0440\u0438\u043b\u043b\u0438\u0446\u0430 \u0434\u043e \u043e\u0431\u044a\u044f\u0432\u043b\u0435\u043d\u0438\u0439: \u043f\u043e\u0437\u0438\u0446\u0438\u0438 \u0438 \u0441\u0442\u0440\u043e\u043a\u0438 \u2014 \u0432 \u0435\u0434\u0438\u043d\u0438\u0446\u0430\u0445 UTF-16',
+    '// \u0395\u03bb\u03bb\u03b7\u03bd\u03b9\u03ba\u03ac \u03c0\u03c1\u03b9\u03bd \u03b1\u03c0\u03cc \u03c4\u03b9\u03c2 \u03b4\u03b7\u03bb\u03ce\u03c3\u03b5\u03b9\u03c2: \u03b8\u03ad\u03c3\u03b5\u03b9\u03c2 \u03ba\u03b1\u03b9 \u03c3\u03c5\u03bc\u03b2\u03bf\u03bb\u03bf\u03c3\u03b5\u03b9\u03c1\u03ad\u03c2 \u2014 \u03c3\u03b5 \u03bc\u03bf\u03bd\u03ac\u03b4\u03b5\u03c2 UTF-16',
     "import type { Proto } from './proto';",
     "export enum Kind { Scan = 'scan', Probe = 'probe' }",
     'interface Base { taskId: string }',
