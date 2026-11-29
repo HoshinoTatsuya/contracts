@@ -1,7 +1,7 @@
 /**
- * Документ не является снимком контрактов этого формата: не JSON, чужое поле
- * `format`, неизвестный вид формы. Отказ, а не «пустой снимок»: пустой снимок
- * сделал бы любую сверку зелёной.
+ * The document is not a contracts snapshot of this format: not JSON, a foreign `format`
+ * field, an unknown shape kind. A rejection, not "an empty snapshot": an empty snapshot
+ * would make any comparison green.
  */
 export class SnapshotFormatError extends Error {
   public override readonly name = 'SnapshotFormatError';
@@ -10,6 +10,6 @@ export class SnapshotFormatError extends Error {
     public readonly source: string,
     detail: string,
   ) {
-    super(`${source}: не снимок контрактов: ${detail}`);
+    super(`${source}: not a contracts snapshot: ${detail}`);
   }
 }

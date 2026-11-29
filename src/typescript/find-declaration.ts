@@ -7,15 +7,15 @@ import type { EngineSyntax } from '../types/engine-syntax.type';
 import type { TopLevelDeclaration as Found } from '../types/top-level-declaration.type';
 
 /**
- * Объявление верхнего уровня по имени: интерфейс, псевдоним типа, enum,
- * константа или функция (построитель ключа). Реэкспорт (`export { Dto } from
- * './dto'`, `export { Local as Dto }`, `export * from './dto'`) разворачивается
- * компилятором до исходного объявления; одно объявление, достигнутое двумя
- * путями, считается один раз. Не найдено или найдено больше одного раза — отказ:
- * гейт, читающий «первое попавшееся», сверял бы мёртвую копию.
+ * A top-level declaration by name: an interface, a type alias, an enum,
+ * a constant or a function (a key builder). A re-export (`export { Dto } from
+ * './dto'`, `export { Local as Dto }`, `export * from './dto'`) is unwrapped by
+ * the compiler to the original declaration; one declaration reached by two
+ * paths counts once. Not found or found more than once is a rejection:
+ * a gate reading "the first one found" would compare a dead copy.
  *
- * `file` — путь, как его назвал вызывающий: в отказе он, а не имя файла
- * внутри компилятора (TS 7 может назвать файл по настоящему пути).
+ * `file` is the path as the caller named it: it appears in the rejection, not the file name
+ * inside the compiler (TS 7 may name the file by its real path).
  */
 export function findDeclaration(
   source: ts.SourceFile,
@@ -26,9 +26,9 @@ export function findDeclaration(
   checker: EngineChecker,
 ): Found {
   const found: Found[] = [];
-  // Одно объявление, достигнутое двумя путями (`interface Dto {}` + `export { Dto }`, именованный реэкспорт рядом с
-  // `export *`), — одно, а не «объявлено 2 раза». Узел — по файлу и месту: у TS 7 ссылка на объявление
-  // разворачивается в узел заново.
+  // One declaration reached by two paths (`interface Dto {}` + `export { Dto }`, a named re-export next to
+  // `export *`) is one, not "declared 2 times". A node is identified by file and position: in TS 7 a reference to a declaration
+  // unwraps into a new node.
   const key = (node: ts.Node): string =>
     `${node.getSourceFile().fileName}:${node.pos}:${node.end}:${node.kind}`;
   const add = (node: Found | undefined): void => {
@@ -63,7 +63,7 @@ export function findDeclaration(
     } else if (syntax.isExportDeclaration(statement)) {
       const clause = statement.exportClause;
       if (clause === undefined) {
-        // `export * from './dto'`: имя — среди экспортов модуля (компилятор разворачивает цепочки).
+        // `export * from './dto'`: the name is among the module exports (the compiler unwraps chains).
         const origin =
           statement.moduleSpecifier === undefined ? undefined : checker.symbolAt(statement.moduleSpecifier);
         add(
@@ -87,7 +87,7 @@ export function findDeclaration(
     throw new ContractDefinitionError(
       name,
       file,
-      found.length === 0 ? 'объявление не найдено в файле' : `объявлено ${found.length} раз`,
+      found.length === 0 ? 'the declaration is not found in the file' : `declared ${found.length} times`,
     );
   }
   return declaration;

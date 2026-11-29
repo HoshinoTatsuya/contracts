@@ -6,7 +6,7 @@ import type { EngineSymbol } from '../../types/engine-symbol.type';
 import type { EngineType } from '../../types/engine-type.type';
 import { viewOfType } from './view-of-type';
 
-/** Проверка типов TypeScript 5.9/6.x (JS API в процессе) за общим интерфейсом. */
+/** TypeScript 5.9/6.x type checking (the JS API in process) behind the shared interface. */
 export function classicChecker(api: typeof ts, program: ts.Program): EngineChecker {
   const checker = program.getTypeChecker();
   const type = (value: EngineType): ts.Type => value as unknown as ts.Type;
@@ -41,7 +41,7 @@ export function classicChecker(api: typeof ts, program: ts.Program): EngineCheck
     view: (value) =>
       viewOfType(type(value), type(value).flags, api.TypeFlags, {
         isError: (item) => (item as unknown as { intrinsicName?: string }).intrinsicName === 'error',
-        // Булев литерал 5.9/6.x — встроенный тип с именем `true`/`false`, без `value`.
+        // A 5.9/6.x boolean literal is a built-in type named `true`/`false`, without `value`.
         literal: (item) =>
           (item.flags & api.TypeFlags.BooleanLiteral) !== 0
             ? (item as unknown as { intrinsicName: string }).intrinsicName === 'true'

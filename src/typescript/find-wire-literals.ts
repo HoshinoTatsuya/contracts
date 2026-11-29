@@ -8,30 +8,30 @@ import type { WireLiteralScan } from '../types/wire-literal-scan.type';
 import { loadTypeScript } from './engine/load-type-script';
 
 /**
- * Строки на проводе, записанные в коде ЛИТЕРАЛОМ вместо обращения к
- * контракту: так значения и расходятся обратно — кто-то напишет имя очереди
- * строкой рядом, компилятор смолчит, а задания уйдут в очередь, которую никто
- * не разбирает. Ищутся строковые литералы дерева разбора (комментарии и
- * пути импорта не в счёт), равные значению целиком.
+ * Wire strings written in code as a LITERAL instead of a reference to the
+ * contract: this is how the values drift apart again: somebody writes a queue name
+ * as a string nearby, the compiler stays silent, and the jobs go to a queue nobody
+ * consumes. String literals of the parse tree are searched (comments and
+ * import paths do not count) that equal a value entirely.
  *
- * `files` в итоге — сколько файлов просмотрено: «нарушений ноль» на пустой
- * выборке неотличимо от чистого дерева, вызывающий обязан проверить и его.
+ * `files` in the result is how many files were looked at: "zero violations" on an empty
+ * sample is indistinguishable from a clean tree, the caller must check it too.
  *
- * Разбирает установленный `typescript` (5.9/6.x — в процессе, 7.x — один
- * процесс компилятора на весь обход, без разрешения импортов).
+ * Parsing is done by the installed `typescript` (5.9/6.x in process, 7.x with one
+ * compiler process for the whole walk, without import resolution).
  */
 export function findWireLiterals(input: {
   readonly root: string;
   readonly values: readonly string[];
-  /** Какие файлы смотреть (путь от корня через `/`); по умолчанию — все исходники TypeScript. */
+  /** Which files to look at (a path from the root with `/`); all TypeScript sources by default. */
   readonly include?: (file: string) => boolean;
   /**
-   * Файлы, где значения ОБЪЯВЛЕНЫ (модуль `defineContract`, словарь констант;
-   * путь от корня через `/`): литерал там — определение, а не нарушение. Без
-   * этого списка файл объявления попадает в находки.
+   * Files where the values are DECLARED (the `defineContract` module, a constants dictionary;
+   * a path from the root with `/`): a literal there is a definition, not a violation. Without
+   * this list the declaration file shows up in the findings.
    */
   readonly declaredIn?: readonly string[];
-  /** Пакет компилятора вместо `typescript` (см. `createProgram`). */
+  /** A compiler package instead of `typescript` (see `createProgram`). */
   readonly compiler?: string;
 }): WireLiteralScan {
   const declared = new Set(input.declaredIn ?? []);
@@ -70,7 +70,7 @@ export function findWireLiterals(input: {
       const source = parsed.sourceFile(path);
       if (source === undefined) {
         throw new TypeScriptCompilerError(
-          `typescript ${engine.compiler.version} (${engine.compiler.directory}): файл не разобран: ${path}`,
+          `typescript ${engine.compiler.version} (${engine.compiler.directory}): file not parsed: ${path}`,
         );
       }
       const visit = (node: ts.Node): void => {

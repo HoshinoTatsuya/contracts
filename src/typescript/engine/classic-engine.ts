@@ -8,7 +8,7 @@ import type { TypeScriptCompiler } from '../../types/type-script-compiler.type';
 import type { TypeScriptEngine } from '../../types/type-script-engine.type';
 import { classicProgram } from './classic-program';
 
-/** TypeScript 5.9/6.x: JS API в этом процессе; проверки вида узла и словари — сам модуль. */
+/** TypeScript 5.9/6.x: the JS API in this process; node kind checks and dictionaries come from the module itself. */
 export function classicEngine(api: typeof ts, compiler: TypeScriptCompiler): TypeScriptEngine {
   return {
     compiler,

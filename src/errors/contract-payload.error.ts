@@ -1,9 +1,9 @@
 import type { PayloadIssue } from '../types/payload-issue.type';
 
 /**
- * Payload не прошёл схему контракта: нет обязательного поля, не тот тип,
- * строгий объект получил лишнее, схема бросила исключение на этом payload
- * (тогда исключение — в `cause`). Каждое отклонение — с путём к полю.
+ * The payload did not pass the contract schema: a required field is missing, a wrong type,
+ * a strict object got an extra field, the schema threw an exception on this payload
+ * (then the exception is in `cause`). Every issue comes with a path to the field.
  */
 export class ContractPayloadError extends Error {
   public override readonly name = 'ContractPayloadError';
@@ -14,8 +14,8 @@ export class ContractPayloadError extends Error {
     options: { readonly cause?: unknown } = {},
   ) {
     super(
-      `${contract}: payload не соответствует контракту: ${issues
-        .map((issue) => `${issue.path === '' ? '(корень)' : issue.path} — ${issue.message}`)
+      `${contract}: the payload does not match the contract: ${issues
+        .map((issue) => `${issue.path === '' ? '(root)' : issue.path}: ${issue.message}`)
         .join('; ')}`,
       'cause' in options ? { cause: options.cause } : undefined,
     );

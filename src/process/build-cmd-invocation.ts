@@ -2,13 +2,13 @@ import { ContractDefinitionError } from '../errors/contract-definition.error';
 import { quoteCmdArgument } from './quote-cmd-argument';
 
 /**
- * Запуск обёртки `node_modules/.bin/<имя>.cmd` на Windows. `.cmd` Node без
- * оболочки не запускает (EINVAL, CVE-2024-27980), а `shell: true` с массивом
- * аргументов с Node 24 даёт DeprecationWarning DEP0190 (в будущем — отказ) и
- * склеивает аргументы без экранирования. Поэтому строку для cmd.exe собирает
- * библиотека: `cmd.exe /d /s /c "<программа> <аргументы>"` с
- * `windowsVerbatimArguments` — Node передаёт её как есть. Программа — без
- * кавычек, с `^` перед метасимволами; аргументы — `quoteCmdArgument`.
+ * Launching the `node_modules/.bin/<name>.cmd` wrapper on Windows. Node does not run `.cmd` without
+ * a shell (EINVAL, CVE-2024-27980), and `shell: true` with an argument array
+ * gives DeprecationWarning DEP0190 since Node 24 (a rejection in the future) and
+ * glues the arguments without escaping. So the line for cmd.exe is assembled by
+ * the library: `cmd.exe /d /s /c "<program> <arguments>"` with
+ * `windowsVerbatimArguments`: Node passes it as is. The program goes without
+ * quotes, with `^` before metacharacters; the arguments through `quoteCmdArgument`.
  */
 export function buildCmdInvocation(
   wrapper: string,
@@ -17,9 +17,9 @@ export function buildCmdInvocation(
 ): { readonly command: string; readonly args: readonly string[] } {
   if (/[\r\n\0"]/.test(wrapper)) {
     throw new ContractDefinitionError(
-      'снимок',
+      'snapshot',
       wrapper,
-      'путь форматтера с « " » или переводом строки не выразить в командной строке cmd.exe',
+      'a formatter path with " or a line break cannot be expressed in a cmd.exe command line',
     );
   }
   const program = wrapper.replace(/([()\][%!^"`<>&|;, *?])/g, '^$1');

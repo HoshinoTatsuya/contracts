@@ -1,11 +1,11 @@
 /**
- * Поля вне формы при ЗАПИСИ:
+ * Fields outside the shape on WRITE:
  *
- * - `refused` — `write()` отвергает payload с ними (`defineContract`, по
- *   умолчанию): на провод уходит только описанное формой;
- * - `kept` — `write()` их пропускает (`unknownFields: 'keep'`): сторона
- *   пересылает то, что получила, и на проводе может оказаться что угодно;
- * - `unchecked` — их никто не проверяет (контракт снят с типа TypeScript:
- *   структурная типизация допускает лишние свойства).
+ * - `refused`: `write()` rejects a payload with them (`defineContract`, the
+ *   default): only what the shape describes goes on the wire;
+ * - `kept`: `write()` passes them through (`unknownFields: 'keep'`): the side
+ *   forwards what it received, and anything may end up on the wire;
+ * - `unchecked`: nobody checks them (a contract taken from a TypeScript type:
+ *   structural typing allows extra properties).
  */
 export type ExtraFieldsPolicy = 'refused' | 'kept' | 'unchecked';

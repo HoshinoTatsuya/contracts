@@ -19,15 +19,15 @@ import { selectEngine } from './typescript/engine/select-engine';
 import { wireFromValues } from './wire/wire-from-values';
 
 /**
- * Брошенное чужим кодом (хук наблюдателя, схема, построитель ключа, модуль
- * снимка, читатель гейта, пакет компилятора) значение, у которого `String()`
- * или чтение `message` бросает, не подменяет исходный отказ TypeError: путь
- * отказа доходит до своего типа ошибки с текстом причины.
+ * A value thrown by foreign code (an observer hook, a schema, a key builder, a snapshot
+ * module, a gate reader, a compiler package) whose `String()`
+ * or `message` read throws does not replace the original rejection with a TypeError: the rejection
+ * path reaches its own error type with the reason text.
  */
 const STRANGE = [
-  ['без прототипа', (): unknown => Object.create(null), '[object Object]'],
+  ['without a prototype', (): unknown => Object.create(null), '[object Object]'],
   [
-    'с бросающим toString',
+    'with a throwing toString',
     (): unknown => ({
       toString: () => {
         throw new Error('toString');
@@ -36,7 +36,7 @@ const STRANGE = [
     '[object Object]',
   ],
   [
-    'с бросающим Symbol.toPrimitive',
+    'with a throwing Symbol.toPrimitive',
     (): unknown => ({
       [Symbol.toPrimitive]: () => {
         throw new Error('toPrimitive');
@@ -45,42 +45,42 @@ const STRANGE = [
     '[object Object]',
   ],
   [
-    'ошибка с бросающим геттером message',
+    'an error with a throwing message getter',
     (): unknown =>
-      Object.defineProperty(new Error('исходное'), 'message', {
+      Object.defineProperty(new Error('original'), 'message', {
         get: () => {
-          throw new Error('геттер message');
+          throw new Error('message getter');
         },
       }),
     '[object Error]',
   ],
 ] as const;
 
-/** Модули с броском на верхнем уровне — по одному файлу на значение: require кэширует модуль. */
+/** Modules throwing at the top level, one file per value: require caches the module. */
 const STRANGE_MODULES = [
-  ['без прототипа', 'throw Object.create(null);', '[object Object]'],
-  ['с бросающим toString', "throw { toString() { throw new Error('toString'); } };", '[object Object]'],
+  ['without a prototype', 'throw Object.create(null);', '[object Object]'],
+  ['with a throwing toString', "throw { toString() { throw new Error('toString'); } };", '[object Object]'],
   [
-    'ошибка с бросающим геттером message',
+    'an error with a throwing message getter',
     "throw Object.defineProperty(new Error('x'), 'message', { get() { throw new Error('g'); } });",
     '[object Error]',
   ],
 ] as const;
 
 /**
- * Исход действия строкой: «Класс: сообщение» отказа или «ОТКАЗА НЕТ». Сам
- * отказ в утверждение не попадает: на текущем коде это могло бы быть то самое
- * значение, которое jest не напечатает.
+ * The outcome of an action as a string: "Class: message" of the rejection or "NO REJECTION". The
+ * rejection itself does not go into the assertion: on the current code it could be the very
+ * value that jest will not print.
  */
 const outcome = (action: () => unknown): string => {
   try {
     action();
-    return 'ОТКАЗА НЕТ';
+    return 'NO REJECTION';
   } catch (error) {
     try {
-      return error instanceof Error ? `${error.constructor.name}: ${error.message}` : 'не Error';
+      return error instanceof Error ? `${error.constructor.name}: ${error.message}` : 'not an Error';
     } catch {
-      return 'нечитаемый отказ';
+      return 'unreadable rejection';
     }
   }
 };
@@ -103,9 +103,9 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-describe('рантайм контракта: странный отказ чужого кода — свой тип ошибки с текстом', () => {
+describe('contract runtime: a strange rejection of foreign code gives its own error type with a text', () => {
   it.each(STRANGE)(
-    'хук наблюдателя бросил значение %s — чтение не падает, предупреждение с текстом',
+    'the observer hook threw a value %s: reading does not fail, a warning with a text',
     (_l, make, text) => {
       const warn = jest.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
       const contract = defineContract({
@@ -123,16 +123,16 @@ describe('рантайм контракта: странный отказ чуж�
         outcome(() => {
           data = contract.read({ id: 'a', contractVersion: '1.0.0', extra: 1 }).data;
         }),
-      ).toBe('ОТКАЗА НЕТ');
+      ).toBe('NO REJECTION');
       expect(data).toEqual({ id: 'a' });
       expect(warn.mock.calls).toEqual([
-        [`хук наблюдателя контракта упал: ${text}`, 'ContractObserverWarning'],
+        [`the contract observer hook failed: ${text}`, 'ContractObserverWarning'],
       ]);
     },
   );
 
   it.each(STRANGE)(
-    'transform схемы бросил значение %s — ContractPayloadError с причиной',
+    'a schema transform threw a value %s: ContractPayloadError with the reason',
     (_l, make, text) => {
       const thrown = make();
       const contract = defineContract({
@@ -146,27 +146,30 @@ describe('рантайм контракта: странный отказ чуж�
       });
       const read = (): unknown => contract.read({ id: 'a', contractVersion: '1.0.0' });
       expect(outcome(read)).toBe(
-        `ContractPayloadError: task: payload не соответствует контракту: (корень) — схема бросила исключение: ${text}`,
+        `ContractPayloadError: task: the payload does not match the contract: (root): the schema threw an exception: ${text}`,
       );
       expect(causeOf(read) === thrown).toBe(true);
     },
   );
 
-  it.each(STRANGE)('toJSON payload бросил значение %s — запись отвергнута с причиной', (_l, make, text) => {
-    const contract = defineContract({ name: 'task', version: '1.0.0', schema });
-    const payload = {
-      id: 'a',
-      toJSON: () => {
-        throw make();
-      },
-    };
-    expect(outcome(() => contract.write(payload))).toBe(
-      `ContractPayloadError: task: payload не соответствует контракту: (корень) — payload не переносится JSON: ${text}`,
-    );
-  });
+  it.each(STRANGE)(
+    'a payload toJSON threw a value %s: the write is rejected with the reason',
+    (_l, make, text) => {
+      const contract = defineContract({ name: 'task', version: '1.0.0', schema });
+      const payload = {
+        id: 'a',
+        toJSON: () => {
+          throw make();
+        },
+      };
+      expect(outcome(() => contract.write(payload))).toBe(
+        `ContractPayloadError: task: the payload does not match the contract: (root): the payload is not carried by JSON: ${text}`,
+      );
+    },
+  );
 
   it.each(STRANGE)(
-    'отклонение схемы: сообщение и сегмент пути — значение %s — ContractPayloadError',
+    'a schema issue: the message and a path segment are a value %s: ContractPayloadError',
     (_l, make, text) => {
       const contract = defineContract({
         name: 'task',
@@ -191,21 +194,21 @@ describe('рантайм контракта: странный отказ чуж�
             throw error;
           }
         }),
-      ).toBe(`ContractPayloadError: task: payload не соответствует контракту: ${text} — ${text}`);
+      ).toBe(`ContractPayloadError: task: the payload does not match the contract: ${text}: ${text}`);
       expect(issues).toEqual([{ path: text, message: text, head: text }]);
     },
   );
 
-  it('версия в payload — BigInt — ContractVersionError «не разобрана», а не TypeError сериализации', () => {
+  it('a BigInt version in the payload is a ContractVersionError "not parsed", not a serialization TypeError', () => {
     const contract = defineContract({ name: 'task', version: '1.0.0', schema });
     expect(outcome(() => contract.read({ id: 'a', contractVersion: 10n }))).toBe(
-      'ContractVersionError: task: версия контракта не разобрана: 10 (ожидалась 1.0.0)',
+      'ContractVersionError: task: the contract version is not parsed: 10 (expected 1.0.0)',
     );
   });
 });
 
-describe('снимок и провод: странный отказ — ContractDefinitionError с текстом', () => {
-  it.each(STRANGE)('snapshot() источника бросил значение %s', (_l, make, text) => {
+describe('snapshot and wire: a strange rejection gives a ContractDefinitionError with a text', () => {
+  it.each(STRANGE)('the source snapshot() threw a value %s', (_l, make, text) => {
     expect(
       outcome(() =>
         createSnapshot({
@@ -219,10 +222,10 @@ describe('снимок и провод: странный отказ — Contract
           ],
         }),
       ),
-    ).toBe(`ContractDefinitionError: task: запись снимка (роль writer) не собрана: ${text}`);
+    ).toBe(`ContractDefinitionError: task: the snapshot entry (role writer) is not assembled: ${text}`);
   });
 
-  it.each(STRANGE)('построитель ключа бросил значение %s', (_l, make, text) => {
+  it.each(STRANGE)('the key builder threw a value %s', (_l, make, text) => {
     expect(
       outcome(() =>
         wireFromValues({
@@ -232,21 +235,21 @@ describe('снимок и провод: странный отказ — Contract
         }),
       ),
     ).toBe(
-      `ContractDefinitionError: контракт (wire:lock): построитель ключа упал на подстановках \${0}…: ${text} — он считает по аргументу, а не собирает строку`,
+      `ContractDefinitionError: contract (wire:lock): the key builder failed on the substitutions \${0}…: ${text}; it computes from the argument instead of assembling a string`,
     );
   });
 });
 
-describe('validateAgainstShape: значение, которое JSON не показывает, — отклонение с текстом', () => {
+describe('validateAgainstShape: a value that JSON does not show is an issue with a text', () => {
   const cyclic = (): unknown => {
     const value: Record<string, unknown> = {};
     value.self = value;
     return value;
   };
   const values: ReadonlyArray<readonly [string, () => unknown]> = [
-    ['с циклом', cyclic],
+    ['with a cycle', cyclic],
     ...STRANGE.map(([label, make]): readonly [string, () => unknown] => [
-      `toJSON бросает значение ${label}`,
+      `toJSON throws a value ${label}`,
       () => ({
         toJSON: () => {
           throw make();
@@ -254,20 +257,20 @@ describe('validateAgainstShape: значение, которое JSON не по�
       }),
     ]),
   ];
-  it.each(values)('%s — «ожидалось строка, пришло [object Object]»', (_l, make) => {
+  it.each(values)('%s gives "expected string, got [object Object]"', (_l, make) => {
     let issues: unknown;
     expect(
       outcome(() => {
         issues = validateAgainstShape(make(), { kind: 'string' });
       }),
-    ).toBe('ОТКАЗА НЕТ');
+    ).toBe('NO REJECTION');
     expect(issues).toEqual([
-      { path: '', message: expect.stringMatching(/^ожидалось .+, пришло \[object Object\]$/) },
+      { path: '', message: expect.stringMatching(/^expected .+, got \[object Object\]$/) },
     ]);
   });
 });
 
-describe('гейт: странный отказ читателя и источника — проверка красная с текстом', () => {
+describe('gate: a strange rejection of a reader and a source makes the check red with a text', () => {
   const options = () => ({
     root,
     snapshot: () => createSnapshot({ reads: [defineContract({ name: 'task', version: '1.0.0', schema })] }),
@@ -276,55 +279,58 @@ describe('гейт: странный отказ читателя и источн
   });
   const runOf = (checks: readonly GateCheck[], part: string): string => {
     const check = checks.find((candidate) => candidate.name.includes(part));
-    return check === undefined ? 'нет проверки' : outcome(() => check.run());
+    return check === undefined ? 'no check' : outcome(() => check.run());
   };
 
-  it.each(STRANGE)('read читателя бросил значение %s на образце — нарушение с причиной', (_l, make, text) => {
-    writeFileSync(
-      join(root, 'peer.json'),
-      serializeSnapshot(
-        createSnapshot({
-          writes: [defineContract({ name: 'task', version: '1.0.0', schema, examples: [{ id: 'a' }] })],
-        }),
-      ),
-    );
-    const { checks } = gateChecks({
-      ...options(),
-      peers: [{ name: 'писатель', source: { kind: 'file', path: 'peer.json' } }],
-      runtime: [
-        {
-          name: 'task',
-          versionField: 'contractVersion',
-          read: () => {
-            throw make();
+  it.each(STRANGE)(
+    'the reader read threw a value %s on an example: a violation with the reason',
+    (_l, make, text) => {
+      writeFileSync(
+        join(root, 'peer.json'),
+        serializeSnapshot(
+          createSnapshot({
+            writes: [defineContract({ name: 'task', version: '1.0.0', schema, examples: [{ id: 'a' }] })],
+          }),
+        ),
+      );
+      const { checks } = gateChecks({
+        ...options(),
+        peers: [{ name: 'producer', source: { kind: 'file', path: 'peer.json' } }],
+        runtime: [
+          {
+            name: 'task',
+            versionField: 'contractVersion',
+            read: () => {
+              throw make();
+            },
           },
-        },
-      ],
-    });
-    expect(runOf(checks, 'нарушений')).toBe(
-      `Error: писатель: совместимость (compatible): нарушений 1:\n  task example-rejected examples[0] — писатель пишет → здесь читает: схема читателя отвергла образец #1: ${text}`,
-    );
-  });
+        ],
+      });
+      expect(runOf(checks, 'violations')).toBe(
+        `Error: producer: compatibility (compatible): 1 violation(s):\n  task example-rejected examples[0] — writer producer → reader here: the reader schema rejected example #1: ${text}`,
+      );
+    },
+  );
 
-  // Ошибку (Error) гейт отдаёт как есть — заворачивается только не-Error.
+  // The gate passes an error (Error) as is: only a non-Error is wrapped.
   it.each(STRANGE.slice(0, 3))(
-    'добыча снимка другой стороны бросила значение %s — «не добыт» с текстом',
+    'obtaining the other side snapshot threw a value %s: "not obtained" with a text',
     (_l, make, text) => {
       jest.spyOn(peerSnapshot, 'loadPeerSnapshot').mockImplementation(() => {
         throw make();
       });
       const { checks } = gateChecks({
         ...options(),
-        peers: [{ name: 'писатель', source: { kind: 'file', path: 'peer.json' } }],
+        peers: [{ name: 'producer', source: { kind: 'file', path: 'peer.json' } }],
       });
-      expect(runOf(checks, 'снимок другой стороны добыт')).toBe(`Error: ${text}`);
+      expect(runOf(checks, "the other side's snapshot is obtained")).toBe(`Error: ${text}`);
     },
   );
 });
 
-describe('CLI: модуль снимка бросил странное значение — «НЕ ПРОВЕРЕНО» и код 2', () => {
+describe('CLI: the snapshot module threw a strange value: "NOT CHECKED" and code 2', () => {
   it.each(STRANGE_MODULES.map(([label, source, text], index) => [label, source, text, index] as const))(
-    'бросок %s',
+    'throw %s',
     (_l, source, text, index) => {
       const file = join(root, `snapshot-${index}.js`);
       writeFileSync(file, `${source}\n`);
@@ -342,18 +348,18 @@ describe('CLI: модуль снимка бросил странное знач�
             },
           });
         }),
-      ).toBe('ОТКАЗА НЕТ');
-      expect({ code, out }).toEqual({ code: 2, out: `НЕ ПРОВЕРЕНО: ${text}\n` });
+      ).toBe('NO REJECTION');
+      expect({ code, out }).toEqual({ code: 2, out: `NOT CHECKED: ${text}\n` });
     },
   );
 });
 
-describe('пакет компилятора бросил странное значение — TypeScriptCompilerError с текстом', () => {
+describe('the compiler package threw a strange value: TypeScriptCompilerError with a text', () => {
   it.each([
     ...STRANGE,
     ['null', (): unknown => null, 'null'] as const,
     [
-      'с бросающим геттером code',
+      'with a throwing code getter',
       (): unknown => ({
         get code(): never {
           throw new Error('code');
@@ -361,7 +367,7 @@ describe('пакет компилятора бросил странное зна
       }),
       '[object Object]',
     ] as const,
-  ])('вход sync при загрузке бросил %s — «не загрузился»', (_l, make, text) => {
+  ])('the sync entry threw %s on load: "did not load"', (_l, make, text) => {
     const thrown = make();
     const select = (): unknown =>
       selectEngine(
@@ -375,12 +381,12 @@ describe('пакет компилятора бросил странное зна
         { version: '7.9.0', directory: '/pkg' },
       );
     expect(outcome(select)).toBe(
-      `TypeScriptCompilerError: typescript 7.9.0 (/pkg): вход typescript/sync не загрузился: ${text}`,
+      `TypeScriptCompilerError: typescript 7.9.0 (/pkg): entry typescript/sync did not load: ${text}`,
     );
     expect(causeOf(select) === thrown).toBe(true);
   });
 
-  it.each(STRANGE)('процесс компилятора при подъёме бросил %s — «не поднялся»', (_l, make, text) => {
+  it.each(STRANGE)('the compiler process threw %s on start: "did not start"', (_l, make, text) => {
     const thrown = make();
     const modules = {
       dialect: 'create-snapshot',
@@ -397,7 +403,7 @@ describe('пакет компилятора бросил странное зна
         compilerOptions: {},
       });
     expect(outcome(start)).toBe(
-      `TypeScriptCompilerError: typescript 7.9.0 (/pkg): процесс компилятора не поднялся: ${text}`,
+      `TypeScriptCompilerError: typescript 7.9.0 (/pkg): the compiler process did not start: ${text}`,
     );
     expect(causeOf(start) === thrown).toBe(true);
   });

@@ -1,4 +1,4 @@
-// biome-ignore-all lint/suspicious/noTemplateCurlyInString: исходник фикстуры содержит шаблонные типы ${…}
+// biome-ignore-all lint/suspicious/noTemplateCurlyInString: the fixture source contains template types ${…}
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,26 +10,26 @@ import { COMPILERS } from './testing/compilers.fixture';
 import { typeScriptContract } from './type-script-contract';
 
 /**
- * «Золотая» таблица краёв: путь в отказе на каждом входе рекурсии (элемент
- * массива, кортежа, индексной сигнатуры, ключа), точные формы `{}`/`Object`/
- * пустого интерфейса, один и тот же тип в соседних полях (детектор рекурсии не
- * срабатывает ложно), реэкспорт (именованный, `export *`, локальный + `export {}`)
- * и потолок глубины парой «последний допустимый / первый лишний». Ожидания
- * записаны с собранного пакета и прочитаны глазами.
+ * A "golden" table of edges: the path in the rejection at every recursion entry (an array
+ * element, a tuple, an index signature, a key), the exact shapes of `{}`/`Object`/
+ * an empty interface, the same type in neighbouring fields (the recursion detector does not
+ * fire falsely), re-exports (named, `export *`, local + `export {}`)
+ * and the depth ceiling as a pair "the last allowed / the first extra". The expectations
+ * were written from the built package and read by eye.
  */
 const nest = (depth: number, inner: string): string =>
   `${'{ a: '.repeat(depth)}${inner}${' }'.repeat(depth)}`;
 const wide = Array.from({ length: 300 }, (_, index) => `f${index}: string`).join('; ');
 const EDGE = [
   "export * from './other';",
-  // Неразрешимый модуль, пространство имён и переименование — каждый вид реэкспорта, который findDeclaration обязан пережить.
+  // An unresolvable module, a namespace and a rename: every kind of re-export that findDeclaration must survive.
   "export * from './missing-module';",
   "export * as nsOther from './other';",
   "export { ReA as Renamed } from './other';",
-  // Импорт без реэкспорта не делает имя объявленным в файле.
+  // An import without a re-export does not make the name declared in the file.
   "import type { Third as LocalThird } from './third';",
   'export type UsesThird = { t: LocalThird };',
-  // Дополнение глобального Object (в своём файле) — Object всё ещё глобальный.
+  // An augmentation of the global Object (in its own file): Object is still global.
   'declare global { interface Object { augmented?: string } }',
   "export { ReA, ReB, ReBoth } from './other';",
   'export { NopeExport };',
@@ -76,12 +76,15 @@ const CASES: ReadonlyArray<readonly [string, unknown]> = [
       unknownKeys: 'strip',
     },
   ],
-  ['BigTpl', 'ContractDefinitionError: BigTpl (t): часть шаблонного типа bigint не разобрана'],
-  ['ArrFn', 'ContractDefinitionError: ArrFn (list[]): функция в контракте: на проводе её нет'],
-  ['TupFn', 'ContractDefinitionError: TupFn (t[1]): функция в контракте: на проводе её нет'],
-  ['IdxFn', 'ContractDefinitionError: IdxFn ({*}): функция в контракте: на проводе её нет'],
-  ['SymKey', 'ContractDefinitionError: SymKey ({key}): тип symbol не имеет формы на проводе'],
-  ['Ctor', 'ContractDefinitionError: Ctor (make): функция в контракте: на проводе её нет'],
+  ['BigTpl', 'ContractDefinitionError: BigTpl (t): part of the template type bigint is not parsed'],
+  [
+    'ArrFn',
+    'ContractDefinitionError: ArrFn (list[]): a function in a contract: it does not exist on the wire',
+  ],
+  ['TupFn', 'ContractDefinitionError: TupFn (t[1]): a function in a contract: it does not exist on the wire'],
+  ['IdxFn', 'ContractDefinitionError: IdxFn ({*}): a function in a contract: it does not exist on the wire'],
+  ['SymKey', 'ContractDefinitionError: SymKey ({key}): type symbol has no wire shape'],
+  ['Ctor', 'ContractDefinitionError: Ctor (make): a function in a contract: it does not exist on the wire'],
   [
     'HasEmpty',
     {
@@ -91,7 +94,7 @@ const CASES: ReadonlyArray<readonly [string, unknown]> = [
           optional: false,
           shape: {
             kind: 'opaque',
-            reason: '{} — любое значение, кроме null и undefined',
+            reason: '{}: any value except null and undefined',
             upper: { kind: 'unknown' },
           },
         },
@@ -100,7 +103,7 @@ const CASES: ReadonlyArray<readonly [string, unknown]> = [
           optional: false,
           shape: {
             kind: 'opaque',
-            reason: 'Object — любое значение, кроме null и undefined',
+            reason: 'Object: any value except null and undefined',
             upper: { kind: 'unknown' },
           },
         },
@@ -125,7 +128,7 @@ const CASES: ReadonlyArray<readonly [string, unknown]> = [
   ],
   [
     'GetterHolder',
-    'ContractDefinitionError: GetterHolder (g.y): аксессор (get/set): едет ли он по JSON, решает реализация — геттер класса JSON.stringify не несёт',
+    'ContractDefinitionError: GetterHolder (g.y): an accessor (get/set): whether it travels over JSON is up to the implementation; JSON.stringify does not carry a class getter',
   ],
   [
     'TwoPoints',
@@ -167,12 +170,12 @@ const CASES: ReadonlyArray<readonly [string, unknown]> = [
     'LocalThenExport',
     { kind: 'object', fields: { a: { optional: false, shape: { kind: 'string' } } }, unknownKeys: 'strip' },
   ],
-  ['fnOnly', 'ContractDefinitionError: fnOnly (<dir>/edge.ts): объявление не найдено в файле'],
+  ['fnOnly', 'ContractDefinitionError: fnOnly (<dir>/edge.ts): the declaration is not found in the file'],
   [
     'Both',
     { kind: 'object', fields: { a: { optional: false, shape: { kind: 'string' } } }, unknownKeys: 'strip' },
   ],
-  ['Twice', 'ContractDefinitionError: Twice (<dir>/edge.ts): объявлено 2 раз'],
+  ['Twice', 'ContractDefinitionError: Twice (<dir>/edge.ts): declared 2 times'],
   [
     'ReA',
     { kind: 'object', fields: { a: { optional: false, shape: { kind: 'string' } } }, unknownKeys: 'strip' },
@@ -181,7 +184,7 @@ const CASES: ReadonlyArray<readonly [string, unknown]> = [
     'Renamed',
     { kind: 'object', fields: { a: { optional: false, shape: { kind: 'string' } } }, unknownKeys: 'strip' },
   ],
-  ['Third', 'ContractDefinitionError: Third (<dir>/edge.ts): объявление не найдено в файле'],
+  ['Third', 'ContractDefinitionError: Third (<dir>/edge.ts): the declaration is not found in the file'],
   [
     'UsesThird',
     {
@@ -207,7 +210,10 @@ const CASES: ReadonlyArray<readonly [string, unknown]> = [
     'ReBoth',
     { kind: 'object', fields: { c: { optional: false, shape: { kind: 'boolean' } } }, unknownKeys: 'strip' },
   ],
-  ['NopeExport', 'ContractDefinitionError: NopeExport (<dir>/edge.ts): объявление не найдено в файле'],
+  [
+    'NopeExport',
+    'ContractDefinitionError: NopeExport (<dir>/edge.ts): the declaration is not found in the file',
+  ],
   [
     'Starred',
     { kind: 'object', fields: { s: { optional: false, shape: { kind: 'string' } } }, unknownKeys: 'strip' },
@@ -233,9 +239,9 @@ const outcome = (run: () => unknown): unknown => {
   }
 };
 
-// Одна таблица на все компиляторы: края разбора обязаны совпасть у 5.9, 6.0 и 7.x.
+// One table for all compilers: the parsing edges must match in 5.9, 6.0 and 7.x.
 describe.each(COMPILERS)('%s (%s)', (compiler) => {
-  // Одна программа на таблицу файла edge.ts: сборка программы TypeScript — самая дорогая часть случая.
+  // One program per table of the edge.ts file: building a TypeScript program is the most expensive part of a case.
   let program: TypeScriptProgram;
   beforeAll(() => {
     program = createProgram([join(dir, 'edge.ts')], { compiler });
@@ -254,32 +260,32 @@ describe.each(COMPILERS)('%s (%s)', (compiler) => {
       }),
     );
 
-  describe('shapeFromTypeScript: края разбора', () => {
+  describe('shapeFromTypeScript: parsing edges', () => {
     it.each(CASES)('%s', (name, expected) => {
       expect(shape(name)).toEqual(expected);
     });
 
-    it('потолок глубины: последний допустимый уровень проходит, следующий — отказ с путём', () => {
+    it('depth ceiling: the last allowed level passes, the next one is a rejection with a path', () => {
       const ok = shape('DepthOk') as { kind: string };
       expect(ok.kind).toBe('object');
       expect(shape('DepthOver')).toBe(
-        `ContractDefinitionError: DepthOver (${Array.from({ length: 256 }, () => 'a').join('.')}): тип глубже ${CONTRACT_FORMAT.MAX_SHAPE_DEPTH} уровней (бесконечно раскрывающийся генерик?)`,
+        `ContractDefinitionError: DepthOver (${Array.from({ length: 256 }, () => 'a').join('.')}): type deeper than ${CONTRACT_FORMAT.MAX_SHAPE_DEPTH} levels (an endlessly expanding generic?)`,
       );
     });
 
-    it('глубина считается по пути, а не по числу соседних полей', () => {
+    it('depth is counted along the path, not by the number of neighbouring fields', () => {
       const wideShape = shape('Wide') as { fields: Record<string, unknown> };
       expect(Object.keys(wideShape.fields)).toHaveLength(300);
     });
 
-    it('файла нет в переданной программе — отказ с причиной, а не TypeError', () => {
+    it('the file is not in the passed program: a rejection with a reason, not a TypeError', () => {
       expect(
         outcome(() => shapeFromTypeScript({ file: join(dir, 'lonely.ts'), type: 'Lonely', program })),
-      ).toBe('ContractDefinitionError: Lonely (<dir>/lonely.ts): файл не найден программой TypeScript');
+      ).toBe('ContractDefinitionError: Lonely (<dir>/lonely.ts): file not found by the TypeScript program');
     });
   });
 
-  describe('shapeFromTypeScript: tsconfig проекта', () => {
+  describe('shapeFromTypeScript: project tsconfig', () => {
     beforeAll(() => {
       writeFileSync(join(dir, 'opt.ts'), 'export type Opt = { a?: string; t: [string, number?] };');
       writeFileSync(
@@ -300,7 +306,7 @@ describe.each(COMPILERS)('%s (%s)', (compiler) => {
       );
     });
 
-    it('exactOptionalPropertyTypes: необязательное поле и элемент кортежа остаются необязательными', () => {
+    it('exactOptionalPropertyTypes: an optional field and a tuple element stay optional', () => {
       const expected = {
         kind: 'object',
         fields: {
@@ -322,7 +328,7 @@ describe.each(COMPILERS)('%s (%s)', (compiler) => {
       expect(shape('Opt', 'opt.ts')).toEqual(expected);
     });
 
-    it('moduleResolution из tsconfig: импорт без расширения разрешается; без tsconfig — отказ, а не «что угодно»', () => {
+    it('moduleResolution from tsconfig: an import without an extension resolves; without tsconfig a rejection, not "anything"', () => {
       expect(shape('Wrapped', 'esm/main.ts', 'esm/tsconfig.json')).toEqual({
         kind: 'object',
         fields: {
@@ -338,11 +344,11 @@ describe.each(COMPILERS)('%s (%s)', (compiler) => {
         unknownKeys: 'strip',
       });
       expect(shape('Wrapped', 'esm/main.ts')).toBe(
-        'ContractDefinitionError: Wrapped (d): тип не разрешён компилятором (не найден модуль или имя): форма неизвестна',
+        'ContractDefinitionError: Wrapped (d): the type is not resolved by the compiler (module or name not found): the shape is unknown',
       );
     });
 
-    it('allowJs из tsconfig: тип из JS-модуля раскрывается; без tsconfig — отказ, а не «что угодно»', () => {
+    it('allowJs from tsconfig: a type from a JS module expands; without tsconfig a rejection, not "anything"', () => {
       mkdirSync(join(dir, 'js'), { recursive: true });
       writeFileSync(join(dir, 'js', 'package.json'), JSON.stringify({ type: 'module' }));
       writeFileSync(join(dir, 'js', 'dto.js'), 'export function make() { return { id: "x" }; }\n');
@@ -366,39 +372,39 @@ describe.each(COMPILERS)('%s (%s)', (compiler) => {
         unknownKeys: 'strip',
       });
       expect(shape('Wrapped', 'js/main.ts')).toBe(
-        'ContractDefinitionError: Wrapped (d): тип не разрешён компилятором (не найден модуль или имя): форма неизвестна',
+        'ContractDefinitionError: Wrapped (d): the type is not resolved by the compiler (module or name not found): the shape is unknown',
       );
     });
 
-    it('target из tsconfig задаёт библиотеку типов: WeakRef под ES2020 не разрешён, по умолчанию (ES2022) — объект с методом', () => {
+    it('target from tsconfig sets the type library: WeakRef under ES2020 is not resolved, by default (ES2022) it is an object with a method', () => {
       writeFileSync(join(dir, 'weak.ts'), 'export type WithRef = { r: WeakRef<object> };');
       writeFileSync(join(dir, 'es2020.json'), JSON.stringify({ compilerOptions: { target: 'ES2020' } }));
       expect(shape('WithRef', 'weak.ts', 'es2020.json')).toBe(
-        'ContractDefinitionError: WithRef (r): тип не разрешён компилятором (не найден модуль или имя): форма неизвестна',
+        'ContractDefinitionError: WithRef (r): the type is not resolved by the compiler (module or name not found): the shape is unknown',
       );
       expect(shape('WithRef', 'weak.ts')).toBe(
-        'ContractDefinitionError: WithRef (r.deref): метод в контракте: на проводе его нет',
+        'ContractDefinitionError: WithRef (r.deref): a method in a contract: it does not exist on the wire',
       );
     });
 
-    // Различие компиляторов, а не адаптера: у 6.0 target ES5 устарел, у 7.x его нет — библиотека не ниже ES2015.
-    it('target ES5: у 5.9 Set не разрешён, у 6.0 и 7.x — библиотека ES2015+, Set — объект с методами', () => {
+    // A difference of compilers, not of the adapter: in 6.0 target ES5 is deprecated, in 7.x it does not exist: the library is at least ES2015.
+    it('target ES5: in 5.9 Set is not resolved, in 6.0 and 7.x the library is ES2015+, Set is an object with methods', () => {
       writeFileSync(join(dir, 'set.ts'), 'export type WithSet = { s: Set<string> };');
       writeFileSync(join(dir, 'es5.json'), JSON.stringify({ compilerOptions: { target: 'ES5' } }));
       expect(shape('WithSet', 'set.ts', 'es5.json')).toBe(
         compiler === 'typescript'
-          ? 'ContractDefinitionError: WithSet (s): тип не разрешён компилятором (не найден модуль или имя): форма неизвестна'
-          : 'ContractDefinitionError: WithSet (s.add): метод в контракте: на проводе его нет',
+          ? 'ContractDefinitionError: WithSet (s): the type is not resolved by the compiler (module or name not found): the shape is unknown'
+          : 'ContractDefinitionError: WithSet (s.add): a method in a contract: it does not exist on the wire',
       );
     });
 
-    it('tsconfig не читается — отказ с путём и причиной компилятора', () => {
+    it('tsconfig cannot be read: a rejection with the path and the compiler reason', () => {
       expect(shape('Opt', 'opt.ts', 'bad.json')).toBe(
         'ContractDefinitionError: tsconfig (<dir>/bad.json): Expression expected.',
       );
     });
 
-    it('typeScriptContract: версия не разобрана — отказ до разбора типов', () => {
+    it('typeScriptContract: version not parsed is a rejection before type parsing', () => {
       expect(
         outcome(() =>
           typeScriptContract({
@@ -409,7 +415,7 @@ describe.each(COMPILERS)('%s (%s)', (compiler) => {
             compiler,
           }),
         ),
-      ).toBe('ContractDefinitionError: task: версия не разобрана: "v1"');
+      ).toBe('ContractDefinitionError: task: version is not parsed: "v1"');
     });
   });
 });

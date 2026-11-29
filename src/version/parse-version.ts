@@ -1,6 +1,6 @@
 import type { ParsedVersion } from '../types/parsed-version.type';
 
-/** `MAJOR.MINOR[.PATCH]` без префикса и суффиксов; иначе `null`. */
+/** `MAJOR.MINOR[.PATCH]` without a prefix and suffixes; otherwise `null`. */
 export function parseVersion(version: unknown): ParsedVersion | null {
   if (typeof version !== 'string') {
     return null;

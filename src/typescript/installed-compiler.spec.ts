@@ -1,4 +1,4 @@
-// biome-ignore-all lint/suspicious/noTemplateCurlyInString: исходник фикстуры содержит шаблонные строки ${…}
+// biome-ignore-all lint/suspicious/noTemplateCurlyInString: the fixture source contains template strings ${…}
 import { spawnSync } from 'node:child_process';
 import {
   cpSync,
@@ -14,14 +14,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 /**
- * Собранный пакет в проекте потребителя, где пакет `typescript` — ровно одна
- * версия, как у потребителя (5.9, 6.0, 7.0, 7.1 beta), без выбора движка
- * руками: движок выбирается по API установленного `typescript`. Код идёт в
- * настоящем Node (дочерний процесс), а не в реестре модулей jest: API TS 7 —
- * ESM, и реестр jest его не загружает, а потребитель зовёт пакет и из jest, и
- * из CLI. Итог на одних и тех же исходниках обязан совпасть между версиями.
+ * The built package in a consumer project where the `typescript` package is exactly one
+ * version, as at a consumer (5.9, 6.0, 7.0, 7.1 beta), without choosing the engine
+ * by hand: the engine is chosen by the API of the installed `typescript`. The code runs in
+ * real Node (a child process), not in the jest module registry: the TS 7 API is
+ * ESM, and the jest registry does not load it, while a consumer calls the package both from jest and
+ * from the CLI. The result on the same sources must match between versions.
  *
- * Нужен собранный `dist` (`pnpm test` собирает его первым).
+ * The built `dist` is required (`pnpm test` builds it first).
  */
 const ROOT = join(__dirname, '..', '..');
 const COMPILERS: ReadonlyArray<readonly [string, string]> = [
@@ -33,7 +33,10 @@ const COMPILERS: ReadonlyArray<readonly [string, string]> = [
 const SOURCES: Readonly<Record<string, string>> = {
   'src/proto.ts': "export type Proto = 'http' | 'https';\nexport const PREFIX = 'svc';\n",
   'src/dto.ts': [
-    '// кириллица до объявлений: позиции и строки — в единицах UTF-16',
+    // Data, not prose: a comment in Cyrillic letters (U+0400 block; it reads "Cyrillic before declarations:
+    // positions and strings are in UTF-16 units"), so that two-byte UTF-8 characters precede the
+    // declarations and byte offsets diverge from UTF-16 offsets.
+    '// \u043a\u0438\u0440\u0438\u043b\u043b\u0438\u0446\u0430 \u0434\u043e \u043e\u0431\u044a\u044f\u0432\u043b\u0435\u043d\u0438\u0439: \u043f\u043e\u0437\u0438\u0446\u0438\u0438 \u0438 \u0441\u0442\u0440\u043e\u043a\u0438 \u2014 \u0432 \u0435\u0434\u0438\u043d\u0438\u0446\u0430\u0445 UTF-16',
     "import type { Proto } from './proto';",
     "export enum Kind { Scan = 'scan', Probe = 'probe' }",
     'interface Base { taskId: string }',
@@ -62,19 +65,19 @@ const SOURCES: Readonly<Record<string, string>> = {
     '  lock: (id: string) => `${PREFIX}:lock:${id}`,',
     '} as const;',
     'export const BAD = { v: Math.max(1, 2) };',
-    '// импорт с реэкспортом: объявление — в dto.ts',
+    '// import with a re-export: the declaration is in dto.ts',
     'export { Kind };',
     '',
   ].join('\n'),
   'src/use.ts': [
     "import { QUEUES } from './wire';",
-    '// ключ «svc:scan-tasks» в комментарии — не находка',
+    '// the key "svc:scan-tasks" in a comment is not a hit',
     "const queue = 'svc:scan-tasks';",
     'export const same = queue === QUEUES.scan;',
     '',
   ].join('\n'),
 };
-/** Одна и та же программа для потребителя: форма, значения, снимок, отказ, поиск литералов. */
+/** The same program for the consumer: shape, values, snapshot, rejection, literal search. */
 const SCRIPT = `
 const { join } = require('node:path');
 const t = require('@hoshinotatsuya/contracts/typescript');
@@ -138,9 +141,9 @@ const WIRE = {
 };
 const EXPECTED = {
   shape: SHAPE,
-  refusal: 'ContractDefinitionError: WithFn (run): функция в контракте: на проводе её нет',
+  refusal: 'ContractDefinitionError: WithFn (run): a function in a contract: it does not exist on the wire',
   wire: WIRE,
-  wireRefusal: 'ContractDefinitionError: wire (BAD.v): форма значения не разобрана: Math.max(1, 2)',
+  wireRefusal: 'ContractDefinitionError: wire (BAD.v): the value form is not parsed: Math.max(1, 2)',
   snapshot: {
     role: 'writer',
     version: '1.2.0',
@@ -164,7 +167,7 @@ afterAll(() => {
   rmSync(work, { recursive: true, force: true });
 });
 
-/** Проект потребителя: собранный пакет копией (его `require('typescript')` резолвится от проекта) и `typescript` по выбору. */
+/** A consumer project: the built package as a copy (its `require('typescript')` resolves from the project) and `typescript` of choice. */
 const project = (name: string, typescript: (modules: string) => void): string => {
   const dir = join(work, name);
   const modules = join(dir, 'node_modules');
@@ -180,7 +183,7 @@ const project = (name: string, typescript: (modules: string) => void): string =>
   return dir;
 };
 const runIn = (dir: string, script: string): { status: number | null; stdout: string; stderr: string } => {
-  // NODE_PATH ставят обёртки pnpm (`node_modules/.bin/*`): с ним проект видел бы typescript пакета, а не свой.
+  // NODE_PATH is set by the pnpm wrappers (`node_modules/.bin/*`): with it the project would see the package typescript, not its own.
   const { NODE_PATH: _inherited, ...env } = process.env;
   const child = spawnSync(process.execPath, ['-e', script], {
     cwd: dir,
@@ -188,20 +191,20 @@ const runIn = (dir: string, script: string): { status: number | null; stdout: st
     timeout: 60_000,
     env,
   });
-  // Снятый сигналом процесс (таймаут) — не «пустой вывод»: причина видна в stderr сравнения.
-  const killed = child.signal === null ? '' : `[снят сигналом ${child.signal}]`;
+  // A process killed by a signal (timeout) is not "empty output": the reason is visible in the comparison stderr.
+  const killed = child.signal === null ? '' : `[killed by signal ${child.signal}]`;
   return { status: child.status, stdout: child.stdout, stderr: `${child.stderr}${killed}` };
 };
 
-describe('собранный пакет у потребителя: движок по установленному typescript', () => {
+describe('the built package at a consumer: the engine by the installed typescript', () => {
   beforeAll(() => {
     if (!existsSync(join(ROOT, 'dist', 'typescript', 'index.js'))) {
-      throw new Error('нет собранного dist: pnpm run build');
+      throw new Error('no built dist: pnpm run build');
     }
   });
 
   it.each(COMPILERS)(
-    '%s (%s): форма, значения, снимок, отказы и литералы — как в эталоне',
+    '%s (%s): shape, values, snapshot, rejections and literals as in the reference',
     (alias, version) => {
       const dir = project(alias, (modules) => {
         symlinkSync(realpathSync(join(ROOT, 'node_modules', alias)), join(modules, 'typescript'), 'dir');
@@ -215,21 +218,21 @@ describe('собранный пакет у потребителя: движок 
     },
   );
 
-  it('typescript не установлен: подпуть загружается, вызов — отказ с причиной, а не «Cannot find module» при импорте', () => {
+  it('typescript is not installed: the subpath loads, the call is a rejection with a reason, not "Cannot find module" at import', () => {
     const dir = project('absent', () => undefined);
     const child = runIn(
       dir,
       `const t = require('@hoshinotatsuya/contracts/typescript');
-       try { const program = t.createProgram(['src/dto.ts']); process.stdout.write('собрано: ' + JSON.stringify(program.compiler)); program.dispose(); } catch (error) { process.stdout.write(error.name + ': ' + error.message); }`,
+       try { const program = t.createProgram(['src/dto.ts']); process.stdout.write('built: ' + JSON.stringify(program.compiler)); program.dispose(); } catch (error) { process.stdout.write(error.name + ': ' + error.message); }`,
     );
     expect(child).toEqual({
       status: 0,
       stderr: '',
-      stdout: expect.stringMatching(/^TypeScriptCompilerError: пакет typescript не найден/),
+      stdout: expect.stringMatching(/^TypeScriptCompilerError: package typescript is not found/),
     });
   });
 
-  /** `typescript` будущей версии с незнакомой формой API (так выглядел бы 7.x, снова переложивший API). */
+  /** A future `typescript` version with an unfamiliar API shape (this is how a 7.x that moved the API again would look). */
   const futureTypeScript = (modules: string): void => {
     mkdirSync(join(modules, 'typescript'));
     writeFileSync(
@@ -239,23 +242,23 @@ describe('собранный пакет у потребителя: движок 
     writeFileSync(join(modules, 'typescript', 'index.js'), "exports.version = '8.0.0';\n");
   };
 
-  it('незнакомая форма typescript и нет запасного: отказ с версией, недостающим и подсказкой, а не TypeError', () => {
+  it('an unfamiliar typescript shape and no fallback: a rejection with the version, what is missing and a hint, not a TypeError', () => {
     const dir = project('unknown', futureTypeScript);
     const child = runIn(
       dir,
       `const t = require('@hoshinotatsuya/contracts/typescript');
-       try { const program = t.createProgram(['src/dto.ts']); process.stdout.write('собрано: ' + JSON.stringify(program.compiler)); program.dispose(); } catch (error) { process.stdout.write(error.name + ': ' + error.message); }`,
+       try { const program = t.createProgram(['src/dto.ts']); process.stdout.write('built: ' + JSON.stringify(program.compiler)); program.dispose(); } catch (error) { process.stdout.write(error.name + ': ' + error.message); }`,
     );
     expect(child).toEqual({
       status: 0,
       stderr: '',
       stdout: expect.stringMatching(
-        /^TypeScriptCompilerError: typescript 8\.0\.0 .*: форма API не узнана .*; запасной @typescript\/typescript6 тоже не годится: пакет @typescript\/typescript6 не найден .*либо @typescript\/typescript6$/,
+        /^TypeScriptCompilerError: typescript 8\.0\.0 .*: the API shape is not recognized: .*; the fallback @typescript\/typescript6 does not fit either: package @typescript\/typescript6 is not found .*or @typescript\/typescript6 is required$/,
       ),
     });
   });
 
-  it('незнакомая форма typescript, установлен @typescript/typescript6: снимок прежним JS API — как в эталоне', () => {
+  it('an unfamiliar typescript shape, @typescript/typescript6 installed: the snapshot with the former JS API as in the reference', () => {
     const dir = project('fallback', (modules) => {
       futureTypeScript(modules);
       mkdirSync(join(modules, '@typescript'));

@@ -1,8 +1,8 @@
 import { gitEnvironment } from './git-environment';
 
-/** Внешние процессы без интерактива и без разрезанной командной строки. */
-describe('окружение git', () => {
-  it('без своей команды ssh — BatchMode; запросы git и ssh выключены', () => {
+/** External processes without interaction and without a split command line. */
+describe('git environment', () => {
+  it('without a custom ssh command: BatchMode; git and ssh prompts are turned off', () => {
     const env = gitEnvironment({ PATH: '/bin', GIT_ASKPASS: '/usr/bin/gui-askpass' });
     expect({
       prompt: env.GIT_TERMINAL_PROMPT,
@@ -13,7 +13,7 @@ describe('окружение git', () => {
     }).toEqual({ prompt: '0', askpass: '', sshAskpass: 'never', ssh: 'ssh -o BatchMode=yes', path: '/bin' });
   });
 
-  it('своя команда ssh вызывающего не подменяется', () => {
+  it('the caller custom ssh command is not replaced', () => {
     expect(gitEnvironment({ GIT_SSH_COMMAND: 'ssh -i key' }).GIT_SSH_COMMAND).toBe('ssh -i key');
     expect(gitEnvironment({ GIT_SSH: '/usr/bin/plink' }).GIT_SSH_COMMAND).toBeUndefined();
   });

@@ -3,28 +3,28 @@ import type { Shape } from '../types/shape.type';
 import { validateAgainstShape } from './validate-against-shape';
 
 /**
- * «Золотая» таблица: точный итог (код, путь, ТЕКСТ) на каждый случай. Ожидания записаны
- * генератором с собранного пакета и прочитаны глазами; изменение поведения или текста находки
- * обязано менять эту таблицу осознанно.
+ * A "golden" table: the exact outcome (code, path, TEXT) for every case. The expectations were written
+ * by a generator from the built package and read by eye; a change of behaviour or of a finding text
+ * must change this table deliberately.
  */
 
 const CASES: ReadonlyArray<
   readonly [string, Shape, readonly unknown[], ReadonlyArray<readonly PayloadIssue[]>]
 > = [
   [
-    'строка: длина и шаблон',
+    'string: length and pattern',
     { kind: 'string', minLength: 2, maxLength: 3, patterns: ['/^a/i'] },
     ['A', 'abcd', 'b', 'Ab', 7],
     [
-      [{ path: '', message: 'короче 2' }],
-      [{ path: '', message: 'длиннее 3' }],
-      [{ path: '', message: 'короче 2; не проходит /^a/i' }],
+      [{ path: '', message: 'shorter than 2' }],
+      [{ path: '', message: 'longer than 3' }],
+      [{ path: '', message: 'shorter than 2; does not pass /^a/i' }],
       [],
-      [{ path: '', message: 'ожидалось строка, пришло 7' }],
+      [{ path: '', message: 'expected string, got 7' }],
     ],
   ],
   [
-    'число: все ограничения',
+    'number: all constraints',
     {
       kind: 'number',
       integer: true,
@@ -36,30 +36,30 @@ const CASES: ReadonlyArray<
     },
     [-1, 1, 1.5, 9, 11, 3, 4, 'x', Number.NaN, Number.POSITIVE_INFINITY],
     [
-      [{ path: '', message: 'должно быть больше 1; не кратно 2' }],
-      [{ path: '', message: 'должно быть больше 1; не кратно 2' }],
-      [{ path: '', message: 'не целое; не кратно 2' }],
-      [{ path: '', message: 'должно быть меньше 9; не кратно 2' }],
-      [{ path: '', message: 'должно быть меньше 9; не кратно 2' }],
-      [{ path: '', message: 'не кратно 2' }],
+      [{ path: '', message: 'must be greater than 1; not a multiple of 2' }],
+      [{ path: '', message: 'must be greater than 1; not a multiple of 2' }],
+      [{ path: '', message: 'not an integer; not a multiple of 2' }],
+      [{ path: '', message: 'must be less than 9; not a multiple of 2' }],
+      [{ path: '', message: 'must be less than 9; not a multiple of 2' }],
+      [{ path: '', message: 'not a multiple of 2' }],
       [],
-      [{ path: '', message: 'ожидалось целое, пришло "x"' }],
-      [{ path: '', message: 'ожидалось целое, пришло NaN' }],
-      [{ path: '', message: 'ожидалось целое, пришло Infinity' }],
+      [{ path: '', message: 'expected integer, got "x"' }],
+      [{ path: '', message: 'expected integer, got NaN' }],
+      [{ path: '', message: 'expected integer, got Infinity' }],
     ],
   ],
   [
-    'простые виды',
+    'simple kinds',
     { kind: 'boolean' },
     [true, 'true'],
-    [[], [{ path: '', message: 'ожидалось булево, пришло "true"' }]],
+    [[], [{ path: '', message: 'expected boolean, got "true"' }]],
   ],
-  ['null', { kind: 'null' }, [null, 0], [[], [{ path: '', message: 'ожидалось null, пришло 0' }]]],
+  ['null', { kind: 'null' }, [null, 0], [[], [{ path: '', message: 'expected null, got 0' }]]],
   [
     'undefined',
     { kind: 'undefined' },
     [undefined, null],
-    [[], [{ path: '', message: 'ожидалось undefined, пришло null' }]],
+    [[], [{ path: '', message: 'expected undefined, got null' }]],
   ],
   [
     'enum',
@@ -67,49 +67,49 @@ const CASES: ReadonlyArray<
     ['a', 'b', 1],
     [
       [],
-      [{ path: '', message: 'ожидалось строка «a», пришло "b"' }],
-      [{ path: '', message: 'ожидалось строка «a», пришло 1' }],
+      [{ path: '', message: 'expected string "a", got "b"' }],
+      [{ path: '', message: 'expected string "a", got 1' }],
     ],
   ],
   [
-    'литерал',
+    'literal',
     { kind: 'literal', value: 1 },
     [1, 2],
-    [[], [{ path: '', message: 'ожидалось литерал 1, пришло 2' }]],
+    [[], [{ path: '', message: 'expected literal 1, got 2' }]],
   ],
   [
-    'шаблон',
+    'pattern',
     { kind: 'template', pattern: '^lock:' },
     ['lock:1', 'x', 1],
     [
       [],
-      [{ path: '', message: 'ожидалось строка по шаблону /^lock:/, пришло "x"' }],
-      [{ path: '', message: 'ожидалось строка по шаблону /^lock:/, пришло 1' }],
+      [{ path: '', message: 'expected string matching /^lock:/, got "x"' }],
+      [{ path: '', message: 'expected string matching /^lock:/, got 1' }],
     ],
   ],
   [
-    'шаблон, который не компилируется',
+    'a pattern that does not compile',
     { kind: 'template', pattern: '(' },
     ['('],
-    [[{ path: '', message: 'ожидалось строка по шаблону /(/, пришло "("' }]],
+    [[{ path: '', message: 'expected string matching /(/, got "("' }]],
   ],
   ['unknown', { kind: 'unknown' }, [1, null], [[], []]],
-  ['never', { kind: 'never' }, [1], [[{ path: '', message: 'значение здесь не допускается' }]]],
+  ['never', { kind: 'never' }, [1], [[{ path: '', message: 'a value is not allowed here' }]]],
   [
-    'opaque: вне и внутри upper',
+    'opaque: outside and inside upper',
     { kind: 'opaque', reason: 'transform', upper: { kind: 'string' } },
     ['x', 1],
-    [[], [{ path: '', message: 'ожидалось строка, пришло 1' }]],
+    [[], [{ path: '', message: 'expected string, got 1' }]],
   ],
   [
-    'Date — только экземпляр',
+    'Date: only an instance',
     { kind: 'date' },
     ['2020-01-01T00:00:00.000Z'],
-    [[{ path: '', message: 'ожидалось дата, пришло "2020-01-01T00:00:00.000Z"' }]],
+    [[{ path: '', message: 'expected date, got "2020-01-01T00:00:00.000Z"' }]],
   ],
-  ['bigint', { kind: 'bigint' }, [1], [[{ path: '', message: 'ожидалось bigint, пришло 1' }]]],
+  ['bigint', { kind: 'bigint' }, [1], [[{ path: '', message: 'expected bigint, got 1' }]]],
   [
-    'объект: обязательное, необязательное, вложенное',
+    'object: required, optional, nested',
     {
       kind: 'object',
       fields: {
@@ -128,23 +128,23 @@ const CASES: ReadonlyArray<
     },
     [{}, { a: 'x', b: 'y' }, { a: 'x', c: { d: 1 } }, [], null, 'x', { a: 'x', b: undefined }],
     [
-      [{ path: 'a', message: 'нет обязательного поля' }],
-      [{ path: 'b', message: 'ожидалось число, пришло "y"' }],
-      [{ path: 'c.d', message: 'ожидалось булево, пришло 1' }],
-      [{ path: '', message: 'ожидалось объект {a, b, c}, пришло []' }],
-      [{ path: '', message: 'ожидалось объект {a, b, c}, пришло null' }],
-      [{ path: '', message: 'ожидалось объект {a, b, c}, пришло "x"' }],
+      [{ path: 'a', message: 'a required field is missing' }],
+      [{ path: 'b', message: 'expected number, got "y"' }],
+      [{ path: 'c.d', message: 'expected boolean, got 1' }],
+      [{ path: '', message: 'expected object {a, b, c}, got []' }],
+      [{ path: '', message: 'expected object {a, b, c}, got null' }],
+      [{ path: '', message: 'expected object {a, b, c}, got "x"' }],
       [],
     ],
   ],
   [
-    'объект: строгий',
+    'object: strict',
     { kind: 'object', fields: { a: { optional: false, shape: { kind: 'string' } } }, unknownKeys: 'reject' },
     [{ a: 'x', z: 1, u: undefined }],
-    [[{ path: 'z', message: 'поле, которого строгий объект не знает' }]],
+    [[{ path: 'z', message: 'a field that the strict object does not know' }]],
   ],
   [
-    'объект: keep с rest',
+    'object: keep with rest',
     {
       kind: 'object',
       fields: { a: { optional: false, shape: { kind: 'string' } } },
@@ -152,37 +152,37 @@ const CASES: ReadonlyArray<
       rest: { kind: 'number' },
     },
     [{ a: 'x', z: 'y', w: 1 }],
-    [[{ path: 'z', message: 'ожидалось число, пришло "y"' }]],
+    [[{ path: 'z', message: 'expected number, got "y"' }]],
   ],
-  ['объект: keep без rest', { kind: 'object', fields: {}, unknownKeys: 'keep' }, [{ z: 'y' }], [[]]],
+  ['object: keep without rest', { kind: 'object', fields: {}, unknownKeys: 'keep' }, [{ z: 'y' }], [[]]],
   [
-    'словарь',
+    'record',
     { kind: 'record', key: { kind: 'string', minLength: 2 }, value: { kind: 'number' } },
     [{ ab: 1, c: 'x' }, [], null],
     [
       [
-        { path: 'c{key}', message: 'короче 2' },
-        { path: 'c', message: 'ожидалось число, пришло "x"' },
+        { path: 'c{key}', message: 'shorter than 2' },
+        { path: 'c', message: 'expected number, got "x"' },
       ],
-      [{ path: '', message: 'ожидалось словарь число, пришло []' }],
-      [{ path: '', message: 'ожидалось словарь число, пришло null' }],
+      [{ path: '', message: 'expected record number, got []' }],
+      [{ path: '', message: 'expected record number, got null' }],
     ],
   ],
   [
-    'массив',
+    'array',
     { kind: 'array', element: { kind: 'number' }, minItems: 1, maxItems: 2 },
     [[], [1, 'x', 3], 'x'],
     [
-      [{ path: '', message: 'элементов 0, допустимо [1, 2]' }],
+      [{ path: '', message: '0 elements, allowed [1, 2]' }],
       [
-        { path: '', message: 'элементов 3, допустимо [1, 2]' },
-        { path: '[1]', message: 'ожидалось число, пришло "x"' },
+        { path: '', message: '3 elements, allowed [1, 2]' },
+        { path: '[1]', message: 'expected number, got "x"' },
       ],
-      [{ path: '', message: 'ожидалось массив число, пришло "x"' }],
+      [{ path: '', message: 'expected array number, got "x"' }],
     ],
   ],
   [
-    'кортеж',
+    'tuple',
     {
       kind: 'tuple',
       items: [{ kind: 'number' }, { kind: 'union', options: [{ kind: 'string' }, { kind: 'undefined' }] }],
@@ -190,19 +190,19 @@ const CASES: ReadonlyArray<
     [[1], [1, 'a', 3], [1, 2], 'x'],
     [
       [],
-      [{ path: '', message: 'элементов 3, кортеж из 2' }],
-      [{ path: '[1]', message: 'ожидалось строка | undefined, пришло 2' }],
-      [{ path: '', message: 'ожидалось кортеж из 2, пришло "x"' }],
+      [{ path: '', message: '3 elements, a tuple of 2' }],
+      [{ path: '[1]', message: 'expected string | undefined, got 2' }],
+      [{ path: '', message: 'expected tuple of 2, got "x"' }],
     ],
   ],
   [
-    'кортеж с хвостом',
+    'tuple with a rest',
     { kind: 'tuple', items: [{ kind: 'number' }], rest: { kind: 'string' } },
     [[1, 'a', 'b', 3]],
-    [[{ path: '[3]', message: 'ожидалось строка, пришло 3' }]],
+    [[{ path: '[3]', message: 'expected string, got 3' }]],
   ],
   [
-    'объединение объектов: ближайший вариант',
+    'object union: the closest variant',
     {
       kind: 'union',
       options: [
@@ -223,28 +223,28 @@ const CASES: ReadonlyArray<
     },
     [{ a: 'x' }, 1],
     [
-      [{ path: 'b', message: 'нет обязательного поля' }],
-      [{ path: '', message: 'ожидалось объект {a, b} | объект {c}, пришло 1' }],
+      [{ path: 'b', message: 'a required field is missing' }],
+      [{ path: '', message: 'expected object {a, b} | object {c}, got 1' }],
     ],
   ],
   [
-    'объединение примитивов',
+    'primitive union',
     { kind: 'union', options: [{ kind: 'string' }, { kind: 'number' }] },
     [true],
-    [[{ path: '', message: 'ожидалось число | строка, пришло true' }]],
+    [[{ path: '', message: 'expected number | string, got true' }]],
   ],
 ];
 
-describe('validateAgainstShape: точные отклонения', () => {
+describe('validateAgainstShape: exact issues', () => {
   it.each(CASES)('%s', (_name, shape, values, expected) => {
     expect(values.map((value) => validateAgainstShape(value, shape))).toEqual(expected);
   });
 
-  it('Date-экземпляр принимается', () => {
+  it('a Date instance is accepted', () => {
     expect(validateAgainstShape(new Date(0), { kind: 'date' })).toEqual([]);
   });
 
-  it('bigint принимается', () => {
+  it('bigint is accepted', () => {
     expect(validateAgainstShape(BigInt(1), { kind: 'bigint' })).toEqual([]);
   });
 });

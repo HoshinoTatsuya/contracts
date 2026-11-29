@@ -4,8 +4,8 @@ import { ContractDefinitionError } from '../errors/contract-definition.error';
 import { stableJson } from '../shape/stable-json';
 import { shapeFromZod } from './shape-from-zod';
 
-describe('форма по схеме Zod', () => {
-  it('объект: поля, обязательность, вложенность, массивы, наборы строк, null', () => {
+describe('shape from a Zod schema', () => {
+  it('object: fields, optionality, nesting, arrays, string sets, null', () => {
     expect(
       shapeFromZod(
         z.object({
@@ -44,13 +44,13 @@ describe('форма по схеме Zod', () => {
     });
   });
 
-  it('детерминированно: порядок полей и значений, запись набора строк на снимок не влияют', () => {
+  it('deterministic: the order of fields and values and the string set spelling do not affect the snapshot', () => {
     const a = z.object({ a: z.string(), b: z.enum(['x', 'y']) });
     const b = z.object({ b: z.union([z.literal('y'), z.literal('x')]), a: z.string() });
     expect(stableJson(shapeFromZod(a))).toBe(stableJson(shapeFromZod(b)));
   });
 
-  it('вход, а не выход: default и catch — необязательное поле; coerce, catch, transform — непрозрачные с границами, pipe — сложенные ограничения', () => {
+  it('the input, not the output: default and catch give an optional field; coerce, catch, transform are opaque with bounds, pipe adds constraints up', () => {
     const shape = shapeFromZod(
       z.object({
         retries: z.number().default(3),
@@ -78,7 +78,7 @@ describe('форма по схеме Zod', () => {
           optional: true,
           shape: {
             kind: 'opaque',
-            reason: 'catch: значение вне схемы молча заменяется запасным',
+            reason: 'catch: a value outside the schema is silently replaced by the fallback',
             upper: { kind: 'unknown' },
             lower: { kind: 'string' },
           },
@@ -102,7 +102,7 @@ describe('форма по схеме Zod', () => {
     });
   });
 
-  it('политика неизвестных полей: strip, strict, loose, catchall', () => {
+  it('unknown field policy: strip, strict, loose, catchall', () => {
     const policy = (schema: z.ZodType) => {
       const shape = shapeFromZod(schema);
       return shape.kind === 'object' ? [shape.unknownKeys, shape.rest] : null;
@@ -113,7 +113,7 @@ describe('форма по схеме Zod', () => {
     expect(policy(z.object({}).catchall(z.number()))).toEqual(['keep', { kind: 'number' }]);
   });
 
-  it('размеченное объединение, кортеж, словарь, шаблон, пересечение', () => {
+  it('discriminated union, tuple, record, template, intersection', () => {
     expect(
       shapeFromZod(
         z.discriminatedUnion('kind', [
@@ -165,19 +165,19 @@ describe('форма по схеме Zod', () => {
     });
   });
 
-  it('литералы: число, булево, true | false сводится к boolean', () => {
+  it('literals: number, boolean, true | false reduces to boolean', () => {
     expect(shapeFromZod(z.literal(7))).toEqual({ kind: 'literal', value: 7 });
     expect(shapeFromZod(z.union([z.literal(true), z.literal(false)]))).toEqual({ kind: 'boolean' });
     expect(shapeFromZod(z.enum({ A: 'a', B: 'b' }))).toEqual({ kind: 'enum', values: ['a', 'b'] });
   });
 
-  it('то, чего нет на проводе, и рекурсия — отказ с путём, а не пропуск', () => {
+  it('what does not exist on the wire, and recursion, are a rejection with a path, not a skip', () => {
     type Node = { children: Node[] };
     const tree: z.ZodType<Node> = z.object({ children: z.array(z.lazy(() => tree)) });
-    expect(() => shapeFromZod(tree, 'дерево')).toThrow(ContractDefinitionError);
-    expect(() => shapeFromZod(tree, 'дерево')).toThrow('рекурсивная схема');
+    expect(() => shapeFromZod(tree, 'tree')).toThrow(ContractDefinitionError);
+    expect(() => shapeFromZod(tree, 'tree')).toThrow('a recursive schema');
     expect(() => shapeFromZod(z.object({ cb: z.map(z.string(), z.string()) }))).toThrow('(cb)');
-    expect(() => shapeFromZod(z.object({ n: z.symbol() }))).toThrow('«symbol»');
-    expect(() => shapeFromZod({ _def: { typeName: 'ZodString' } })).toThrow('zod 3 не поддерживается');
+    expect(() => shapeFromZod(z.object({ n: z.symbol() }))).toThrow('"symbol"');
+    expect(() => shapeFromZod({ _def: { typeName: 'ZodString' } })).toThrow('zod 3 is not supported');
   });
 });

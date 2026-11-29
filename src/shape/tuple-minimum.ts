@@ -2,9 +2,9 @@ import type { ShapeOf } from '../types/shape-of.type';
 import { withoutUndefined } from './without-undefined';
 
 /**
- * Сколько членов кортеж требует: снятое с поведения схемы (`minItems`) или,
- * если его нет, — все, кроме идущих в конце членов, принимающих `undefined`
- * (`[string, number?]` — от одного).
+ * How many members a tuple requires: taken from the schema behaviour (`minItems`) or,
+ * if it is absent, all except the trailing members that accept `undefined`
+ * (`[string, number?]` means from one).
  */
 export function tupleMinimum(shape: ShapeOf<'tuple'>): number {
   if (shape.minItems !== undefined) {

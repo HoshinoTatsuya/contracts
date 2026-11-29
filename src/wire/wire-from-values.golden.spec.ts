@@ -1,13 +1,13 @@
-// biome-ignore-all lint/suspicious/noTemplateCurlyInString: значения на проводе записаны с подстановками ${0}
+// biome-ignore-all lint/suspicious/noTemplateCurlyInString: wire values are written with ${0} substitutions
 import { compareWire } from '../compare/compare-wire';
 import { wireFromValues } from './wire-from-values';
 
 /**
- * «Золотая» таблица снятия значений на проводе: каждый вид значения и каждый
- * отказ с точным текстом; общий подобъект в двух местах — не цикл (двойник
- * детектора циклов); построитель-функция с параметром по умолчанию — отказ,
- * стрелка без скобок (в том числе со скобками в теле) — шаблон. Ожидания
- * записаны с собранного пакета и прочитаны глазами.
+ * A "golden" table of taking wire values: every kind of value and every
+ * rejection with the exact text; a shared sub-object in two places is not a cycle (a twin of the
+ * cycle detector); a builder function with a default parameter is a rejection,
+ * an arrow without parentheses (including with parentheses in the body) is a template. The expectations
+ * were written from the built package and read by eye.
  */
 const outcome = (run: () => unknown): unknown => {
   try {
@@ -27,9 +27,9 @@ bare.k = 'v';
 
 const CASES: ReadonlyArray<readonly [string, unknown, unknown]> = [
   ['null', { n: null }, { n: { type: 'null' } }],
-  ['цикл', { c: cycle }, 'ContractDefinitionError: контракт (wire:c.self): циклическая ссылка'],
+  ['cycle', { c: cycle }, 'ContractDefinitionError: contract (wire:c.self): a circular reference'],
   [
-    'общий подобъект — не цикл',
+    'a shared sub-object is not a cycle',
     { a: shared, b: shared, list: [shared, shared] },
     {
       'a.x': { type: 'number', value: 1 },
@@ -39,64 +39,64 @@ const CASES: ReadonlyArray<readonly [string, unknown, unknown]> = [
     },
   ],
   [
-    'экземпляр класса',
+    'class instance',
     { b: new Box() },
-    'ContractDefinitionError: контракт (wire:b): значение на проводе — не простой объект',
+    'ContractDefinitionError: contract (wire:b): a wire value is not a plain object',
   ],
-  ['объект без прототипа', { o: bare }, { 'o.k': { type: 'string', value: 'v' } }],
+  ['object without a prototype', { o: bare }, { 'o.k': { type: 'string', value: 'v' } }],
   [
-    'символ',
+    'symbol',
     { s: Symbol('x') },
-    'ContractDefinitionError: контракт (wire:s): значение без формы на проводе: symbol',
+    'ContractDefinitionError: contract (wire:s): a value without a wire shape: symbol',
   ],
   [
     'undefined',
     { u: undefined },
-    'ContractDefinitionError: контракт (wire:u): значение без формы на проводе: undefined',
+    'ContractDefinitionError: contract (wire:u): a value without a wire shape: undefined',
   ],
-  ['bigint', { b: 1n }, 'ContractDefinitionError: контракт (wire:b): значение без формы на проводе: bigint'],
-  ['NaN', { n: Number.NaN }, 'ContractDefinitionError: контракт (wire:n): число без записи в JSON: NaN'],
+  ['bigint', { b: 1n }, 'ContractDefinitionError: contract (wire:b): a value without a wire shape: bigint'],
+  ['NaN', { n: Number.NaN }, 'ContractDefinitionError: contract (wire:n): a number without a JSON form: NaN'],
   [
-    'два значения в один путь',
+    'two values into one path',
     { 'a.b': 1, a: { b: 2 } },
-    'ContractDefinitionError: контракт (wire:a.b): два значения дают один путь (ключ с точкой или скобками рядом с вложенным объектом)',
+    'ContractDefinitionError: contract (wire:a.b): two values give the same path (a key with a dot or brackets next to a nested object)',
   ],
   [
-    'function с параметром по умолчанию',
+    'function with a default parameter',
     {
-      // biome-ignore lint/complexity/useArrowFunction: исходник function-выражения и есть предмет проверки
+      // biome-ignore lint/complexity/useArrowFunction: the source of the function expression is the subject of the check
       f: function (a = 'x') {
         return a;
       },
     },
-    'ContractDefinitionError: контракт (wire:f): у построителя ключа параметр по умолчанию или rest: число подстановок не определить',
+    'ContractDefinitionError: contract (wire:f): the key builder has a default parameter or rest: the number of substitutions cannot be determined',
   ],
   [
-    'стрелка без скобок, скобки и точка в теле',
+    'arrow without parentheses, parentheses and a dot in the body',
     { f: (id: string) => `lock(${id}.x)` },
     { f: { type: 'template', arity: 1, value: 'lock(${0}.x)' } },
   ],
 ];
 
-describe('wireFromValues: точные итоги', () => {
+describe('wireFromValues: exact outcomes', () => {
   it.each(CASES)('%s', (_name, wire, expected) => {
     expect(outcome(() => wireFromValues(wire))).toEqual(expected);
   });
 
-  it('стрелка без скобок вокруг параметра — шаблон (исходник функции разбирается как есть)', () => {
+  it('an arrow without parentheses around the parameter is a template (the function source is parsed as is)', () => {
     const noParens = new Function('return id => `lock(${id}.x)`')() as (id: string) => string;
     expect(outcome(() => wireFromValues({ f: noParens }))).toEqual({
       f: { type: 'template', arity: 1, value: 'lock(${0}.x)' },
     });
   });
 
-  it('имя контракта — в отказе; по умолчанию — «контракт»', () => {
+  it('the contract name is in the rejection; "contract" by default', () => {
     expect(outcome(() => wireFromValues({ n: Number.NaN }, 'scan-task'))).toBe(
-      'ContractDefinitionError: scan-task (wire:n): число без записи в JSON: NaN',
+      'ContractDefinitionError: scan-task (wire:n): a number without a JSON form: NaN',
     );
   });
 
-  it('значения в тексте различия: число, булево, null, шаблон с арностью', () => {
+  it('values in the difference text: number, boolean, null, a template with arity', () => {
     const verdict = compareWire(
       {
         n: { type: 'number', value: 1 },
@@ -115,12 +115,12 @@ describe('wireFromValues: точные итоги', () => {
       { contract: 'c', mode: 'mirror' },
     );
     expect(verdict.violations.map((finding) => finding.message)).toEqual([
-      'wire «b»: здесь true, у другой стороны false',
-      'wire «n»: здесь 1, у другой стороны 2',
-      'wire «only»: есть здесь (false), нет у другой стороны',
-      'wire «t»: здесь `a:${0}` (1 арг.), у другой стороны `a:${0}:${1}` (2 арг.)',
-      'wire «theirs»: есть у другой стороны (null), нет здесь',
-      'wire «z»: здесь null, у другой стороны "null"',
+      'wire "b": here true, on the other side false',
+      'wire "n": here 1, on the other side 2',
+      'wire "only": exists here (false), not on the other side',
+      'wire "t": here `a:${0}` (1 arg.), on the other side `a:${0}:${1}` (2 arg.)',
+      'wire "theirs": exists on the other side (null), not here',
+      'wire "z": here null, on the other side "null"',
     ]);
   });
 });

@@ -6,13 +6,13 @@ import type { EngineType } from './engine-type.type';
 import type { TypeView } from './type-view.type';
 
 /**
- * Проверка типов за адаптером: ровно то, что нужно разбору формы и значений,
- * одинаково у TS 5.9/6.x и TS 7. Различия (флаги, объявления-ссылки, значение
- * булева литерала, поле индексной сигнатуры) закрывает адаптер, а не общий код.
+ * Type checking behind the adapter: exactly what shape and value parsing needs,
+ * the same in TS 5.9/6.x and TS 7. The differences (flags, reference declarations, the value
+ * of a boolean literal, the index signature field) are covered by the adapter, not by shared code.
  */
 export interface EngineChecker {
   symbolAt(node: ts.Node): EngineSymbol | undefined;
-  /** Псевдоним (импорт, реэкспорт) — его цель; не псевдоним — сам символ; цель не разрешена — `undefined`. */
+  /** An alias (import, re-export) gives its target; not an alias gives the symbol itself; an unresolved target gives `undefined`. */
   resolveAlias(symbol: EngineSymbol): EngineSymbol | undefined;
   exportsOfModule(module: EngineSymbol): readonly EngineSymbol[];
   shorthandValueSymbol(node: ts.ShorthandPropertyAssignment): EngineSymbol | undefined;
@@ -27,7 +27,7 @@ export interface EngineChecker {
   typeToString(type: EngineType): string;
   view(type: EngineType): TypeView;
   typeSymbol(type: EngineType): EngineSymbol | undefined;
-  /** Строковый, числовой, булев или bigint-подобный (в том числе литерал): брендированный примитив. */
+  /** A string, number, boolean or bigint-like type (including a literal): a branded primitive. */
   isPrimitiveLike(type: EngineType): boolean;
   isArray(type: EngineType): boolean;
   isTuple(type: EngineType): boolean;
@@ -35,8 +35,8 @@ export interface EngineChecker {
   tupleElements(type: EngineType): readonly ElementKind[];
   properties(type: EngineType): readonly EngineSymbol[];
   indexInfos(type: EngineType): ReadonlyArray<{ readonly key: EngineType; readonly value: EngineType }>;
-  /** Есть сигнатура вызова или конструктора. */
+  /** Has a call or construct signature. */
   isCallable(type: EngineType): boolean;
-  /** Узел объявлен в стандартной библиотеке (`lib.*.d.ts`). */
+  /** The node is declared in the standard library (`lib.*.d.ts`). */
   isDefaultLibrary(node: ts.Node): boolean;
 }

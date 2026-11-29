@@ -1,20 +1,20 @@
 import { isPlainObject } from './is-plain-object';
 
 /**
- * Поля входа, которых нет в разобранном выходе, — то, что схема молча
- * выбросила. Сравниваются вход и выход одного разбора, поэтому для объединений
- * учитывается ровно тот вариант, который схема выбрала.
+ * Input fields that are absent from the parsed output: what the schema silently
+ * dropped. The input and the output of one parse are compared, so for unions
+ * exactly the variant the schema chose is taken into account.
  *
- * Обход — явным стеком, а не рекурсией: payload под `z.unknown()` бывает
- * глубже стека вызовов (JSON.parse его переживает). Значение, которое схема
- * пропустила тем же объектом (`unknown`, лишние поля открытого объекта), не
- * обходится вовсе: выбросить из него схема ничего не могла.
+ * The walk uses an explicit stack, not recursion: a payload under `z.unknown()` can be
+ * deeper than the call stack (JSON.parse survives it). A value that the schema
+ * passed through as the same object (`unknown`, extra fields of an open object) is not
+ * walked at all: the schema could not drop anything from it.
  *
- * `collapse` — индексы массивов сворачиваются в `[]`, повторы убираются
- * (`items[].extra` один раз на весь массив): так пути пригодны для метки
- * метрики. `unaligned` получает пути, где вход и выход сопоставить нельзя
- * (экземпляр класса, массив другой длины, объект против массива): там
- * «лишнего не найдено» не значит «лишнего нет».
+ * `collapse`: array indexes collapse into `[]`, repeats are removed
+ * (`items[].extra` once for the whole array): this makes the paths fit a metric
+ * label. `unaligned` gets the paths where the input and the output cannot be matched
+ * (a class instance, an array of another length, an object against an array): there
+ * "nothing extra found" does not mean "nothing extra".
  */
 export function findUnknownFields(
   input: unknown,
@@ -64,7 +64,7 @@ export function findUnknownFields(
       from !== null &&
       (Array.isArray(from) ? from.length > 0 : Object.keys(from).length > 0)
     ) {
-      // Во входе есть что терять, а выход с ним не сопоставляется.
+      // The input has something to lose, and the output cannot be matched with it.
       options.unaligned?.(path);
     }
   }

@@ -1,10 +1,10 @@
 import type { Finding } from './finding.type';
 
 /**
- * Итог сверки одной пары: нарушения и «не доказано» роняют проверку,
- * замечания — нет. «Не доказано» — то, что форма не выражает (`coerce`,
- * `transform`, `refine`…): ни «совместимо», ни «несовместимо» про это сказать
- * нельзя, и молчаливое «совместимо» было бы ложью.
+ * The outcome of comparing one pair: violations and "not proven" fail the check,
+ * notes do not. "Not proven" is what the shape does not express (`coerce`,
+ * `transform`, `refine`…): neither "compatible" nor "incompatible" can be said about it,
+ * and a silent "compatible" would be a lie.
  */
 export interface CompareOutcome {
   readonly violations: readonly Finding[];

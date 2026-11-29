@@ -4,20 +4,20 @@ import { setOwn } from '../shape/set-own';
 import { isPlainObject } from './is-plain-object';
 
 /**
- * Выход разбора, в который возвращены поля входа, выброшенные схемой.
+ * The parse output with the input fields dropped by the schema put back.
  *
- * Поля пишутся собственными свойствами (`setOwn`): ключ `__proto__` из
- * payload (`JSON.parse` делает его обычным полем) остаётся полем и не
- * становится прототипом результата — иначе `data.isAdmin` читался бы из
- * присланного прототипа. Значение, которое схема пропустила тем же объектом,
- * не обходится: глубина обхода ограничена схемой, а не payload; глубже
- * `CONTRACT_FORMAT.MAX_SHAPE_DEPTH` — `ContractPayloadError`, а не
- * переполнение стека.
+ * Fields are written as own properties (`setOwn`): the `__proto__` key from
+ * the payload (`JSON.parse` makes it an ordinary field) stays a field and does not
+ * become the prototype of the result; otherwise `data.isAdmin` would be read from
+ * the sent prototype. A value that the schema passed through as the same object
+ * is not walked: the walk depth is limited by the schema, not by the payload; deeper than
+ * `CONTRACT_FORMAT.MAX_SHAPE_DEPTH` is a `ContractPayloadError`, not
+ * a stack overflow.
  */
 export function mergeUnknownFields(
   output: unknown,
   input: unknown,
-  contract = 'контракт',
+  contract = 'contract',
   depth = 0,
 ): unknown {
   if (output === input) {
@@ -25,12 +25,12 @@ export function mergeUnknownFields(
   }
   if (depth > CONTRACT_FORMAT.MAX_SHAPE_DEPTH) {
     throw new ContractPayloadError(contract, [
-      { path: '', message: `вложенность глубже ${CONTRACT_FORMAT.MAX_SHAPE_DEPTH} уровней` },
+      { path: '', message: `nesting deeper than ${CONTRACT_FORMAT.MAX_SHAPE_DEPTH} levels` },
     ]);
   }
   if (isPlainObject(input) && isPlainObject(output)) {
-    // Спред копирует собственные поля без сеттера прототипа; `__proto__` — единственный ключ,
-    // присваивание которого меняет прототип, поэтому только он пишется через `setOwn` (быстрее на больших payload).
+    // A spread copies own fields without the prototype setter; `__proto__` is the only key
+    // whose assignment changes the prototype, so only it is written through `setOwn` (faster on large payloads).
     const merged: Record<string, unknown> = { ...output };
     for (const key of Object.keys(input)) {
       const value = Object.hasOwn(output, key)

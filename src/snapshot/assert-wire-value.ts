@@ -1,10 +1,10 @@
 /**
- * Значение на проводе из чужого снимка: вид и ровно его поля. Незнакомое поле
- * или значение не того типа — отказ: сверка сравнила бы то, чего не понимает.
+ * A wire value from a foreign snapshot: the kind and exactly its fields. An unfamiliar field
+ * or a value of the wrong type is a rejection: the comparison would compare what it does not understand.
  */
 export function assertWireValue(value: unknown, fail: (detail: string) => never): void {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    fail('не объект');
+    fail('not an object');
   }
   const node = value as Record<string, unknown>;
   const fields: Readonly<Record<string, readonly string[]>> = {
@@ -17,12 +17,12 @@ export function assertWireValue(value: unknown, fail: (detail: string) => never)
   const allowed =
     typeof node.type === 'string' && Object.hasOwn(fields, node.type) ? fields[node.type] : undefined;
   if (allowed === undefined) {
-    fail(`неизвестный тип ${JSON.stringify(node.type)}`);
+    fail(`unknown type ${JSON.stringify(node.type)}`);
     return;
   }
   const extra = Object.keys(node).filter((key) => !allowed.includes(key));
   if (extra.length > 0) {
-    fail(`незнакомые поля ${extra.join(', ')}`);
+    fail(`unfamiliar fields ${extra.join(', ')}`);
   }
   const valid =
     node.type === 'null' ||
@@ -35,6 +35,6 @@ export function assertWireValue(value: unknown, fail: (detail: string) => never)
       Number.isInteger(node.arity) &&
       node.arity >= 0);
   if (!valid) {
-    fail(`значение не того вида для типа ${String(node.type)}`);
+    fail(`a value of the wrong kind for type ${String(node.type)}`);
   }
 }

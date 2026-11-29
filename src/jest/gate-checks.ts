@@ -23,25 +23,27 @@ import type { SnapshotDocument } from '../types/snapshot-document.type';
 import type { Verdict } from '../types/verdict.type';
 
 /**
- * Проверки гейта контрактов — без jest: заголовок `describe` и список
- * `{ name, run }`, где `run` бросает ошибку с причиной. `contractsGate`
- * только регистрирует их как `it`; логика проверяется в процессе спеки, а не
- * через собранный пакет.
+ * The contracts gate checks, without jest: a `describe` title and a list of
+ * `{ name, run }`, where `run` throws an error with the reason. `contractsGate`
+ * only registers them as `it`; the logic is tested in the spec process, not
+ * through the built package.
  *
- * - снимок, собранный из кода, совпадает с закоммиченным — по СОДЕРЖАНИЮ, а
- *   не по тексту; `CONTRACTS_UPDATE=1` переписывает файл через форматтер;
- * - выборка не выродилась (`minContracts`);
- * - изменение против прежнего снимка своей стороны (`previous`);
- * - по каждой другой стороне: снимок добыт (не добыт — КРАСНЫЙ, а не пропуск),
- *   нарушений нет, «не доказано» нет, известные расхождения — с причиной и
- *   всё ещё есть; образцы писателя разбираются настоящей схемой (`runtime`).
+ * - the snapshot built from the code matches the committed one by CONTENT, not
+ *   by text; `CONTRACTS_UPDATE=1` rewrites the file through the formatter;
+ * - the sample did not degenerate (`minContracts`);
+ * - the change against the previous snapshot of our side (`previous`);
+ * - for every other side: the snapshot is obtained (not obtained is RED, not a skip),
+ *   there are no violations, no "not proven", the known divergences have a reason and
+ *   still exist; writer examples are parsed by the real schema (`runtime`).
  */
 export function gateChecks(options: ContractsGateOptions): {
   readonly title: string;
   readonly checks: readonly GateCheck[];
 } {
   if (!(options.minContracts >= 1)) {
-    throw new Error('contractsGate: minContracts обязан быть не меньше 1 — иначе «совпало» на пустом снимке');
+    throw new Error(
+      'contractsGate: minContracts must be at least 1, otherwise "matched" on an empty snapshot',
+    );
   }
   const minReason = options.minReasonLength ?? 30;
   const checks: GateCheck[] = [];
@@ -60,7 +62,7 @@ export function gateChecks(options: ContractsGateOptions): {
     return () => {
       if (outcome === undefined) {
         try {
-          // Относительные пути — от root гейта, а не от каталога, из которого запущен jest.
+          // Relative paths are from the gate root, not from the directory jest was started from.
           outcome = { document: loadPeerSnapshot(resolvePeerSource(source, options.root)) };
         } catch (error) {
           outcome = { error: error instanceof Error ? error : new Error(describeThrown(error)) };
@@ -77,38 +79,38 @@ export function gateChecks(options: ContractsGateOptions): {
     verdict: () => Verdict,
     known: Readonly<Record<string, string>> | undefined,
   ): void => {
-    check(`${label}: нарушений вне известных расхождений нет`, () => {
+    check(`${label}: no violations outside the known divergences`, () => {
       const open = applyKnown(verdict(), known ?? {}, minReason).verdict.violations;
       if (open.length > 0) {
-        throw new Error(`${label}: нарушений ${open.length}:\n${listed(open)}`);
+        throw new Error(`${label}: ${open.length} violation(s):\n${listed(open)}`);
       }
     });
-    check(`${label}: «не доказано» вне известных расхождений нет`, () => {
+    check(`${label}: no "not proven" outside the known divergences`, () => {
       const open = applyKnown(verdict(), known ?? {}, minReason).verdict.unproven;
       if (open.length > 0) {
-        throw new Error(`${label}: не доказано ${open.length}:\n${listed(open)}`);
+        throw new Error(`${label}: ${open.length} not proven:\n${listed(open)}`);
       }
     });
     if (known !== undefined && Object.keys(known).length > 0) {
-      check(`${label}: известные расхождения — с причиной и всё ещё есть`, () => {
+      check(`${label}: known divergences have a reason and still exist`, () => {
         const outcome = applyKnown(verdict(), known, minReason);
         if (outcome.stale.length > 0 || outcome.unexplained.length > 0) {
           throw new Error(
-            `${label}: устарели — ${outcome.stale.join(', ') || 'нет'}; без причины — ${outcome.unexplained.join(', ') || 'нет'}`,
+            `${label}: stale: ${outcome.stale.join(', ') || 'none'}; without a reason: ${outcome.unexplained.join(', ') || 'none'}`,
           );
         }
       });
     }
   };
 
-  check(`снимок совпадает с закоммиченным (${options.committed})`, () => {
+  check(`the snapshot matches the committed one (${options.committed})`, () => {
     const path = join(options.root, options.committed);
     if (process.env[CONTRACT_FORMAT.UPDATE_ENV] === '1') {
-      // В CI переписанный снимок сравнивался бы сам с собой: проверка зелёная всегда.
+      // In CI a rewritten snapshot would be compared with itself: the check would always be green.
       const ci = process.env.CI;
       if (ci !== undefined && ci !== '' && ci !== '0' && ci.toLowerCase() !== 'false') {
         throw new Error(
-          `${CONTRACT_FORMAT.UPDATE_ENV}=1 в CI (CI=${ci}): снимок переписался бы и совпал сам с собой — проверка была бы зелёной всегда. Пересобирайте снимок локально и коммитьте`,
+          `${CONTRACT_FORMAT.UPDATE_ENV}=1 in CI (CI=${ci}): the snapshot would be rewritten and match itself, so the check would always be green. Rebuild the snapshot locally and commit it`,
         );
       }
       writeSnapshot(path, mine(), {
@@ -118,7 +120,7 @@ export function gateChecks(options: ContractsGateOptions): {
     }
     if (!existsSync(path)) {
       throw new Error(
-        `нет закоммиченного снимка ${options.committed}: собрать — ${CONTRACT_FORMAT.UPDATE_ENV}=1`,
+        `no committed snapshot ${options.committed}: build it with ${CONTRACT_FORMAT.UPDATE_ENV}=1`,
       );
     }
     const committed = parseSnapshot(readFileSync(path, 'utf8'), options.committed);
@@ -132,24 +134,24 @@ export function gateChecks(options: ContractsGateOptions): {
         stableJson(Object.hasOwn(generated.contracts, name) ? generated.contracts[name] : null),
     );
     if (stale.length > 0) {
-      // Расходятся — пересобрать: CONTRACTS_UPDATE=1 и закоммитить вместе с изменением кода.
+      // They differ: rebuild with CONTRACTS_UPDATE=1 and commit together with the code change.
       throw new Error(
-        `снимок ${options.committed} устарел: ${stale.join(', ')} — пересобрать (${CONTRACT_FORMAT.UPDATE_ENV}=1)`,
+        `snapshot ${options.committed} is stale: ${stale.join(', ')}; rebuild it (${CONTRACT_FORMAT.UPDATE_ENV}=1)`,
       );
     }
   });
 
-  check(`выборка не выродилась: контрактов не меньше ${options.minContracts}`, () => {
+  check(`the sample did not degenerate: at least ${options.minContracts} contract(s)`, () => {
     const count = Object.keys(mine().contracts).length;
     if (count < options.minContracts) {
-      throw new Error(`контрактов в снимке ${count}, ожидалось не меньше ${options.minContracts}`);
+      throw new Error(`the snapshot has ${count} contract(s), expected at least ${options.minContracts}`);
     }
   });
 
   if (options.previous !== undefined) {
     const previous = load(options.previous.source);
-    const label = `изменение против ${describeSource(options.previous.source)}`;
-    check(`${label}: прежний снимок добыт`, () => {
+    const label = `change against ${describeSource(options.previous.source)}`;
+    check(`${label}: the previous snapshot is obtained`, () => {
       previous();
     });
     knownChecks(label, () => checkEvolution(previous(), mine()), options.previous.known);
@@ -158,17 +160,17 @@ export function gateChecks(options: ContractsGateOptions): {
   for (const peer of options.peers ?? []) {
     const theirs = load(peer.source);
     const mode = peer.mode ?? 'compatible';
-    check(`${peer.name}: снимок другой стороны добыт (${describeSource(peer.source)})`, () => {
+    check(`${peer.name}: the other side's snapshot is obtained (${describeSource(peer.source)})`, () => {
       theirs();
     });
     const verdict = (): Verdict => {
       const base = compareSnapshots(mine(), theirs(), {
         mode,
-        labels: ['здесь', peer.name],
+        labels: ['here', peer.name],
         ...(peer.only === undefined ? {} : { only: peer.only }),
       });
       const rejected: Finding[] = [];
-      // Выборка only ограничивает и разбор образцов: вне выборки сторона сверку не заказывала.
+      // The only selection also limits example parsing: outside the selection the side did not ask for a comparison.
       const selected = peer.only?.map((name) => name.trim());
       for (const contract of options.runtime ?? []) {
         if (selected !== undefined && !selected.includes(contract.name)) {
@@ -187,7 +189,7 @@ export function gateChecks(options: ContractsGateOptions): {
           continue;
         }
         entry.examples.forEach((example, index) => {
-          // Поле версии кладёт ПИСАТЕЛЬ — своё (из его снимка), а не то, которое ищет читатель.
+          // The version field is put by the WRITER, its own one (from its snapshot), not the one the reader looks for.
           const payload =
             entry.versionField === null ||
             typeof example !== 'object' ||
@@ -200,7 +202,7 @@ export function gateChecks(options: ContractsGateOptions): {
               contract: contract.name,
               code: FINDING_CODE.exampleRejected,
               path: `examples[${index}]`,
-              message: `${peer.name} пишет → здесь читает: схема читателя отвергла образец #${index + 1}: ${reason}`,
+              message: `writer ${peer.name} → reader here: the reader schema rejected example #${index + 1}: ${reason}`,
             });
           };
           try {
@@ -210,12 +212,12 @@ export function gateChecks(options: ContractsGateOptions): {
               outcome !== null &&
               typeof outcome.then === 'function'
             ) {
-              // Асинхронное чтение гейт не дождётся: отклонение не должно остаться необработанным.
+              // The gate will not wait for an asynchronous read: the rejection must not stay unhandled.
               (outcome as PromiseLike<unknown>).then(
                 () => undefined,
                 () => undefined,
               );
-              reject('read вернул Promise — гейт проверяет только синхронное чтение');
+              reject('read returned a Promise: the gate checks only a synchronous read');
             }
           } catch (error) {
             reject(describeThrown(error, 'message'));
@@ -224,8 +226,8 @@ export function gateChecks(options: ContractsGateOptions): {
       }
       return toVerdict([...base.violations, ...rejected], base.unproven, base.notes);
     };
-    knownChecks(`${peer.name}: совместимость (${mode})`, verdict, peer.known);
+    knownChecks(`${peer.name}: compatibility (${mode})`, verdict, peer.known);
   }
 
-  return { title: options.title ?? 'контракты', checks };
+  return { title: options.title ?? 'contracts', checks };
 }

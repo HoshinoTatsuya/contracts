@@ -10,25 +10,25 @@ import type { PayloadIssue } from '../types/payload-issue.type';
 import type { Shape } from '../types/shape.type';
 
 /**
- * Принимает ли форма значение — структурная проверка образца по снимку, без
- * рантайма схемы (у CLI другой стороны есть только её снимок). Шаблоны — с их
- * флагами. Формат строки проверяется выражением из записи, если zod проверяет
- * его только выражением; формат с функцией (в записи — версия zod) — нечем. Непрозрачный узел (`opaque`): значение вне `upper` — отклонение
- * наверняка; внутри — отклонения нет (что примет `transform`/`refine`, видит
- * только рантайм-разбор образцов в гейте jest). Поля — только собственные:
- * `constructor` образца — не унаследованная функция.
+ * Whether the shape accepts a value: a structural check of an example against the snapshot, without
+ * the schema runtime (the other side's CLI has only its snapshot). Patterns are with their
+ * flags. A string format is checked by the expression from the record if zod checks
+ * it only by an expression; a format with a function (the record holds the zod version) cannot be checked. An opaque node (`opaque`): a value outside `upper` is surely
+ * an issue; inside it there is no issue (what `transform`/`refine` will accept is seen
+ * only by the runtime parse of the examples in the jest gate). Only own fields count:
+ * the example's `constructor` is not an inherited function.
  */
 export function validateAgainstShape(value: unknown, shape: Shape): PayloadIssue[] {
   const visit = (current: unknown, node: Shape, path: string): PayloadIssue[] => {
     const issue = (message: string): PayloadIssue[] => [{ path, message }];
     const shown = shownValue(current);
-    const expected = (): PayloadIssue[] => issue(`ожидалось ${describeShape(node)}, пришло ${shown}`);
+    const expected = (): PayloadIssue[] => issue(`expected ${describeShape(node)}, got ${shown}`);
     const join = (name: string): string => (path === '' ? name : `${path}.${name}`);
     switch (node.kind) {
       case 'unknown':
         return [];
       case 'never':
-        return issue('значение здесь не допускается');
+        return issue('a value is not allowed here');
       case 'opaque':
         return visit(current, node.upper, path);
       case 'string': {
@@ -36,24 +36,24 @@ export function validateAgainstShape(value: unknown, shape: Shape): PayloadIssue
           return expected();
         }
         const problems: string[] = [];
-        // Длина — в той единице, в какой её считает схема (zod 4.6+ — кодовые точки).
+        // The length is in the unit the schema counts it in (zod 4.6+ uses code points).
         const length = node.codePoints === true ? [...current].length : current.length;
         if (length < (node.minLength ?? 0)) {
-          problems.push(`короче ${node.minLength}`);
+          problems.push(`shorter than ${node.minLength}`);
         }
         if (length > (node.maxLength ?? Number.POSITIVE_INFINITY)) {
-          problems.push(`длиннее ${node.maxLength}`);
+          problems.push(`longer than ${node.maxLength}`);
         }
         for (const pattern of node.patterns ?? []) {
           if (!(regexOf(pattern)?.test(current) ?? false)) {
-            problems.push(`не проходит ${pattern}`);
+            problems.push(`does not pass ${pattern}`);
           }
         }
-        // Формат, который zod проверяет только выражением, проверяется им; с функцией (версия zod) — нечем.
+        // A format that zod checks only by an expression is checked by it; with a function (the zod version) it cannot be checked.
         for (const format of node.formats ?? []) {
           const rule = formatRule(format);
           if (rule !== undefined && !rule.test(current)) {
-            problems.push(`не проходит формат ${format.split('{')[0]}`);
+            problems.push(`does not pass format ${format.split('{')[0]}`);
           }
         }
         return problems.length === 0 ? [] : issue(problems.join('; '));
@@ -64,22 +64,22 @@ export function validateAgainstShape(value: unknown, shape: Shape): PayloadIssue
         }
         const problems: string[] = [];
         if (node.integer === true && !Number.isInteger(current)) {
-          problems.push('не целое');
+          problems.push('not an integer');
         }
         if (node.minimum !== undefined && current < node.minimum) {
-          problems.push(`меньше ${node.minimum}`);
+          problems.push(`less than ${node.minimum}`);
         }
         if (node.exclusiveMinimum !== undefined && current <= node.exclusiveMinimum) {
-          problems.push(`должно быть больше ${node.exclusiveMinimum}`);
+          problems.push(`must be greater than ${node.exclusiveMinimum}`);
         }
         if (node.maximum !== undefined && current > node.maximum) {
-          problems.push(`больше ${node.maximum}`);
+          problems.push(`greater than ${node.maximum}`);
         }
         if (node.exclusiveMaximum !== undefined && current >= node.exclusiveMaximum) {
-          problems.push(`должно быть меньше ${node.exclusiveMaximum}`);
+          problems.push(`must be less than ${node.exclusiveMaximum}`);
         }
         if (node.multipleOf !== undefined && !isMultiple(current, node.multipleOf)) {
-          problems.push(`не кратно ${node.multipleOf}`);
+          problems.push(`not a multiple of ${node.multipleOf}`);
         }
         return problems.length === 0 ? [] : issue(problems.join('; '));
       }
@@ -88,7 +88,7 @@ export function validateAgainstShape(value: unknown, shape: Shape): PayloadIssue
       case 'bigint':
         return typeof current === 'bigint' ? [] : expected();
       case 'date':
-        // По JSON дата едет строкой; z.date() строку не принимает.
+        // Over JSON a date travels as a string; z.date() does not accept a string.
         return current instanceof Date ? [] : expected();
       case 'null':
         return current === null ? [] : expected();
@@ -118,7 +118,7 @@ export function validateAgainstShape(value: unknown, shape: Shape): PayloadIssue
           const inner = own(name);
           if (inner === undefined) {
             if (!field.optional) {
-              issues.push({ path: join(name), message: 'нет обязательного поля' });
+              issues.push({ path: join(name), message: 'a required field is missing' });
             }
           } else {
             issues.push(...visit(inner, field.shape, join(name)));
@@ -129,7 +129,7 @@ export function validateAgainstShape(value: unknown, shape: Shape): PayloadIssue
             continue;
           }
           if (node.unknownKeys === 'reject') {
-            issues.push({ path: join(name), message: 'поле, которого строгий объект не знает' });
+            issues.push({ path: join(name), message: 'a field that the strict object does not know' });
           } else if (node.unknownKeys === 'keep') {
             issues.push(...visit(record[name], node.rest ?? { kind: 'unknown' }, join(name)));
           }
@@ -156,7 +156,7 @@ export function validateAgainstShape(value: unknown, shape: Shape): PayloadIssue
         ) {
           issues.push({
             path,
-            message: `элементов ${current.length}, допустимо [${node.minItems ?? 0}, ${node.maxItems ?? '∞'}]`,
+            message: `${current.length} elements, allowed [${node.minItems ?? 0}, ${node.maxItems ?? '∞'}]`,
           });
         }
         current.forEach((inner, index) => {
@@ -170,7 +170,7 @@ export function validateAgainstShape(value: unknown, shape: Shape): PayloadIssue
         }
         const issues: PayloadIssue[] = [];
         if (current.length > node.items.length && node.rest === undefined) {
-          issues.push({ path, message: `элементов ${current.length}, кортеж из ${node.items.length}` });
+          issues.push({ path, message: `${current.length} elements, a tuple of ${node.items.length}` });
         }
         current.forEach((inner, index) => {
           const own = node.items[index] ?? node.rest;
@@ -180,7 +180,10 @@ export function validateAgainstShape(value: unknown, shape: Shape): PayloadIssue
         });
         const required = tupleMinimum(node);
         if (current.length < required) {
-          issues.push({ path, message: `элементов ${current.length}, кортеж требует не меньше ${required}` });
+          issues.push({
+            path,
+            message: `${current.length} elements, the tuple requires at least ${required}`,
+          });
         }
         return issues;
       }

@@ -5,15 +5,15 @@ import type { EngineSyntax } from './engine-syntax.type';
 import type { TypeScriptCompiler } from './type-script-compiler.type';
 
 /**
- * Установленный компилятор за адаптером: JS API TypeScript 5.9/6.x или
- * синхронный API TS 7 (процесс на Go). Выбирается по фактическому API пакета.
+ * The installed compiler behind the adapter: the TypeScript 5.9/6.x JS API or
+ * the synchronous TS 7 API (a Go process). Chosen by the actual API of the package.
  */
 export interface TypeScriptEngine {
   readonly compiler: TypeScriptCompiler;
   readonly syntax: EngineSyntax;
-  /** Программа по корневым файлам: tsconfig проекта, `strict` всегда, умолчания модулей — NodeNext. */
+  /** A program from root files: the project tsconfig, always `strict`, NodeNext module defaults. */
   open(files: readonly string[], tsconfig: string | undefined): EngineProgram;
-  /** Только разбор файлов, без разрешения импортов и проверки типов. */
+  /** Only file parsing, without import resolution and type checking. */
   parse(files: readonly string[]): {
     sourceFile(file: string): ts.SourceFile | undefined;
     dispose(): void;

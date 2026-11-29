@@ -8,9 +8,9 @@ import { nativeRequire } from './native-require';
 import { selectEngine } from './select-engine';
 
 /**
- * Пакет компилятора `name`, резолвленный от файла `from`, и движок по его
- * фактическому API (с кэшем по package.json пакета). Нет пакета — отказ
- * «не найден», незнакомая форма API — отказ «не узнана».
+ * The compiler package `name` resolved from the file `from`, and the engine by its
+ * actual API (cached by the package's package.json). No package is a "not found"
+ * rejection, an unfamiliar API shape is a "not recognized" rejection.
  */
 export function loadCompilerPackage(name: string, from: string): TypeScriptEngine {
   const load = nativeRequire(from);
@@ -18,10 +18,10 @@ export function loadCompilerPackage(name: string, from: string): TypeScriptEngin
   try {
     main = load.resolve(name);
   } catch (error) {
-    throw new TypeScriptCompilerError(`пакет ${name} не найден от ${dirname(from)}`, { cause: error });
+    throw new TypeScriptCompilerError(`package ${name} is not found from ${dirname(from)}`, { cause: error });
   }
-  // package.json пакета — ближайший вверх от входа с именем (вход TS 7 — lib/version.cjs, у 5.9/6.x —
-  // lib/typescript.js); package.json подкаталога вида `{"type":"module"}` имени не несёт и пропускается.
+  // The package's package.json is the nearest one up from the entry that has a name (the TS 7 entry is lib/version.cjs, in 5.9/6.x it is
+  // lib/typescript.js); a subdirectory package.json like `{"type":"module"}` carries no name and is skipped.
   const named = (directory: string): boolean =>
     existsSync(join(directory, 'package.json')) &&
     typeof (JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8')) as { name?: unknown }).name ===

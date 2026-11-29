@@ -5,7 +5,7 @@ import type { ZodLike } from '../types/zod-like.type';
 import { Contract } from './contract';
 
 /**
- * Объявить контракт: имя, версия, схема Zod 4, значения на проводе.
+ * Declare a contract: name, version, Zod 4 schema, wire values.
  *
  * ```ts
  * export const ScanTask = defineContract({

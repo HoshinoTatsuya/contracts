@@ -4,11 +4,11 @@ import { resolve } from 'node:path';
 import type { PeerSource } from '../types/peer-source.type';
 
 /**
- * Относительные пути источника — от `base` (рабочий каталог CLI, `root`
- * гейта), а не от каталога процесса: jest в монорепозитории запускается из
- * корня рабочего пространства, и `../reader` указывал бы мимо. Репозиторий
- * развёрнутой ревизии, которого нет на диске, — адрес (URL), он не трогается;
- * адрес `clone:` — тоже.
+ * Relative source paths are from `base` (the CLI working directory, the gate `root`),
+ * not from the process directory: jest in a monorepo runs from
+ * the workspace root, and `../reader` would point past. A deployed revision
+ * repository that is not on disk is a URL, it is not touched;
+ * a `clone:` URL is not either.
  */
 export function resolvePeerSource(source: PeerSource, base: string): PeerSource {
   switch (source.kind) {

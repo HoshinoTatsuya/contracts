@@ -4,6 +4,23 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the package uses
 [Semantic Versioning](https://semver.org/) with the pre-1.0 rule that a breaking change bumps the minor.
 
+## [0.5.0] — 2026-11-29
+
+> Minor version: all texts are now English, and some of them are parsed or stored (see Migration). Before 1.0 a breaking change bumps the minor version.
+
+### Changed (breaking)
+- All messages, log lines, error texts, finding texts, gate check names, CLI output, comments and test names are now in English. This is breaking for anyone matching message text; codes (`FINDING_CODE`, exit codes, error classes) are unchanged, so match those instead.
+- Known-divergence keys (`findingKey`) for a finding at the root of the payload end in `(root)` instead of the former Russian word for "root". Entries in `known` lists (gate `known`, CLI `--known`) written with the old word no longer match and are reported as stale.
+- The default `contractsGate` title is `contracts`, so the registered `describe`/`it` names change.
+- The default side labels in finding texts are `here` / `on the other side` (`compareSnapshots`, `compareWire`), `here` / `there` (`diffShapes`), `in the new version` / `in the previous one` (`checkEvolution`).
+- The CLI prints `NOT CHECKED: …` on exit code 2 and `usage: …` for an unknown command.
+- Opaque node `reason` and `semantics` texts written into snapshots are English (for example `after ["trim"]`, `variants …`). `semantics` takes part in comparison.
+
+### Migration
+- Rebuild the committed snapshot with `CONTRACTS_UPDATE=1` (or `contracts snapshot`) after upgrading: snapshots that contain opaque nodes change content.
+- Rebuild the other side's snapshot with the same library version before comparing in `mirror` mode: a peer snapshot written by 0.4.x carries the old `semantics` texts and shows a difference on such nodes.
+- Replace the old Russian root marker with `(root)` in `known` keys.
+
 ## [0.4.0] — 2026-11-21
 
 > Minor version: the wire tag of snapshot and deployed-revision documents changed (see Migration). Before 1.0 a breaking change bumps the minor version.

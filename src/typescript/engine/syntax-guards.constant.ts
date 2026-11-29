@@ -1,10 +1,10 @@
 import { deepFreeze } from '../../deep-freeze';
 
 /**
- * Проверки вида узла, которыми разбор формы и значений ходит по дереву. Имена —
- * как у TypeScript 5.9/6.x; у TS 7 те же функции во входе `ast/is`, кроме
- * переименованных (`NATIVE_GUARD_NAMES`). Список — и словарь фасада, и проверка
- * формы API: незнакомый компилятор без любой из них — отказ с её именем.
+ * Node kind checks that shape and value parsing uses to walk the tree. The names are
+ * as in TypeScript 5.9/6.x; in TS 7 the same functions are in the `ast/is` entry, except
+ * the renamed ones (`NATIVE_GUARD_NAMES`). The list is both the facade dictionary and the API shape
+ * check: an unfamiliar compiler without any of them is a rejection naming it.
  */
 export const SYNTAX_GUARDS = [
   'isArrayLiteralExpression',

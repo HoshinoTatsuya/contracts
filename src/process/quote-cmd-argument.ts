@@ -1,29 +1,29 @@
 import { ContractDefinitionError } from '../errors/contract-definition.error';
 
 /**
- * Аргумент для строки `cmd.exe /d /s /c "…"`, которой запускается обёртка
- * `node_modules/.bin/<имя>.cmd`. Кавычки сами по себе cmd.exe не защищают:
- * `%VAR%` раскрывается и внутри них, `&`/`|` за парой кавычек режут команду.
- * Поэтому: сначала правила разбора argv программой (обратные слэши перед
- * кавычкой удваиваются, кавычка — `\"`, хвостовые обратные слэши удваиваются),
- * затем кавычки вокруг, затем `^` перед КАЖДЫМ метасимволом, включая сами
- * кавычки, — cmd.exe ни разу не входит в режим кавычек и снимает каждый `^`.
- * Обёртка `.cmd` передаёт аргументы дальше через `%*`, и cmd.exe разбирает
- * строку второй раз, — экранирование двойное. `%` после `^` не образует имени
- * переменной без `^`, а неопределённая переменная в командной строке остаётся
- * как есть: `%PATH%` доходит до программы буквально.
+ * An argument for the `cmd.exe /d /s /c "…"` line that launches the wrapper
+ * `node_modules/.bin/<name>.cmd`. Quotes by themselves do not protect against cmd.exe:
+ * `%VAR%` expands inside them too, `&`/`|` after a pair of quotes cut the command.
+ * So: first the argv parsing rules of a program (backslashes before
+ * a quote are doubled, a quote becomes `\"`, trailing backslashes are doubled),
+ * then quotes around, then `^` before EVERY metacharacter, including the
+ * quotes themselves: cmd.exe never enters quote mode and strips every `^`.
+ * The `.cmd` wrapper passes the arguments on through `%*`, and cmd.exe parses
+ * the line a second time, so the escaping is double. `%` after `^` does not form a variable
+ * name without `^`, and an undefined variable in the command line stays
+ * as is: `%PATH%` reaches the program literally.
  *
- * Перевод строки в командной строке cmd.exe не выразить — отказ снимка.
+ * A line break cannot be expressed in a cmd.exe command line: a snapshot rejection.
  */
 export function quoteCmdArgument(argument: string): string {
   if (/[\r\n\0]/.test(argument)) {
     throw new ContractDefinitionError(
-      'снимок',
+      'snapshot',
       argument,
-      'путь с переводом строки не передать в cmd.exe — переименуйте',
+      'a path with a line break cannot be passed to cmd.exe; rename it',
     );
   }
-  // Метасимволы cmd.exe: каждый экранируется `^`, иначе cmd разберёт его сам.
+  // cmd.exe metacharacters: each is escaped with `^`, otherwise cmd parses it itself.
   const CMD_META = /([()\][%!^"`<>&|;, *?])/g;
   const msvcrt = argument.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\*)$/, '$1$1');
   return `"${msvcrt}"`.replace(CMD_META, '^$1').replace(CMD_META, '^$1');

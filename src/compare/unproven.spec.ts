@@ -14,9 +14,9 @@ import { compareSnapshots } from './compare-snapshots';
 import { formatVerdict } from './format-verdict';
 
 /**
- * «Не доказано» — третий исход сверки: не нарушение и не «совместимо».
- * Красный по умолчанию, адресуется известными расхождениями, у CLI — свой код
- * выхода; в изменении своей стороны одинаковый непрозрачный узел — замечание.
+ * "Not proven" is the third outcome of a comparison: neither a violation nor "compatible".
+ * Red by default, addressed by known divergences, the CLI has its own exit
+ * code; in a change of our own side the same opaque node is a note.
  */
 const trimmed = (version: string) =>
   defineContract({
@@ -26,8 +26,8 @@ const trimmed = (version: string) =>
   });
 const plain = defineContract({ name: 'm', version: '1.0.0', schema: z.object({ id: z.string() }) });
 
-describe('не доказано', () => {
-  it('transform читателя: не нарушение и не «совместимо»', () => {
+describe('not proven', () => {
+  it('a reader transform: neither a violation nor "compatible"', () => {
     const verdict = compareSnapshots(
       createSnapshot({ writes: [plain] }),
       createSnapshot({ reads: [trimmed('1.0.0')] }),
@@ -37,10 +37,10 @@ describe('не доказано', () => {
       violations: verdict.violations.length,
       unproven: verdict.unproven.map((finding) => `${finding.code} ${finding.path}`),
     }).toEqual({ ok: false, violations: 0, unproven: ['not-proven id'] });
-    expect(formatVerdict(verdict, 'сверка')).toContain('НЕ ДОКАЗАНО 1');
+    expect(formatVerdict(verdict, 'comparison')).toContain('1 NOT PROVEN');
   });
 
-  it('coerce и catch у читателя — «не доказано», а не нарушение и не «совместимо»', () => {
+  it('coerce and catch on the reader are "not proven", neither a violation nor "compatible"', () => {
     const pair = (reader: z.ZodType) => {
       const verdict = compareSnapshots(
         createSnapshot({
@@ -52,12 +52,12 @@ describe('не доказано', () => {
       );
       return [verdict.violations.length, verdict.unproven.map((finding) => finding.path)];
     };
-    // '5' coerce примет, 'abc' — нет; catch примет всё, но строку молча заменит нулём.
+    // coerce will accept '5', not 'abc'; catch accepts everything but silently replaces a string with zero.
     expect(pair(z.coerce.number())).toEqual([0, ['id']]);
     expect(pair(z.number().catch(0))).toEqual([0, ['id']]);
   });
 
-  it('зеркало одинаковых копий с transform — «не доказано»: одна запись не значит одна функция', () => {
+  it('a mirror of identical copies with transform is "not proven": one record does not mean one function', () => {
     const verdict = compareSnapshots(
       createSnapshot({ both: [trimmed('1.0.0')] }),
       createSnapshot({ both: [trimmed('1.0.0')] }),
@@ -68,18 +68,18 @@ describe('не доказано', () => {
     expect([verdict.violations.length, verdict.unproven.map((finding) => finding.path)]).toEqual([0, ['id']]);
   });
 
-  it('известное расхождение адресует «не доказано»', () => {
+  it('a known divergence addresses "not proven"', () => {
     const verdict = compareSnapshots(
       createSnapshot({ writes: [plain] }),
       createSnapshot({ reads: [trimmed('1.0.0')] }),
     );
     const outcome = applyKnown(verdict, {
-      'm not-proven id': 'читатель только обрезает пробелы, отказа в transform нет',
+      'm not-proven id': 'the reader only trims spaces, there is no rejection in transform',
     });
     expect({ ok: outcome.verdict.ok, stale: outcome.stale }).toEqual({ ok: true, stale: [] });
   });
 
-  it('изменение своей стороны: тот же transform в обеих версиях — замечание, а не «не доказано»', () => {
+  it('a change of our own side: the same transform in both versions is a note, not "not proven"', () => {
     const verdict = checkEvolution(
       createSnapshot({ reads: [trimmed('1.0.0')] }),
       createSnapshot({ reads: [trimmed('1.1.0')] }),
@@ -90,7 +90,7 @@ describe('не доказано', () => {
     }).toEqual({ unproven: 0, notes: ['id'] });
   });
 
-  it('изменение своей стороны: transform появился — «не доказано»', () => {
+  it('a change of our own side: a transform appeared: "not proven"', () => {
     const verdict = checkEvolution(
       createSnapshot({ reads: [plain] }),
       createSnapshot({ reads: [trimmed('1.1.0')] }),
@@ -98,7 +98,7 @@ describe('не доказано', () => {
     expect(verdict.unproven.map((finding) => finding.path)).toEqual(['id']);
   });
 
-  it('CLI: только «не доказано» — код 3, нарушения — код 1', () => {
+  it('CLI: only "not proven" gives code 3, violations give code 1', () => {
     const dir = mkdtempSync(join(tmpdir(), 'contracts-unproven-'));
     try {
       writeFileSync(join(dir, 'w.json'), serializeSnapshot(createSnapshot({ writes: [plain] })));

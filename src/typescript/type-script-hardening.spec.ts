@@ -7,9 +7,9 @@ import { shapeFromTypeScript } from './shape-from-type-script';
 import { COMPILERS } from './testing/compilers.fixture';
 
 /**
- * Типы, у которых форма на проводе не совпадает с объявленной: геттер класса
- * (JSON его не несёт), `object` (массив тоже объект), `{}` (и примитив тоже),
- * раскрывающийся без конца генерик.
+ * Types whose wire shape does not match the declared one: a class getter
+ * (JSON does not carry it), `object` (an array is an object too), `{}` (a primitive too),
+ * an endlessly expanding generic.
  */
 const dir = mkdtempSync(join(tmpdir(), 'contracts-ts-hardening-'));
 afterAll(() => {
@@ -28,15 +28,15 @@ export type DeepS = Deep<string>;
 export type Loose = { u: unknown; a: any };
 `,
 );
-describe.each(COMPILERS)('TypeScript: форма на проводе, а не объявленная — %s (%s)', (compiler) => {
+describe.each(COMPILERS)('TypeScript: the wire shape, not the declared one: %s (%s)', (compiler) => {
   const shape = (type: string) => shapeFromTypeScript({ compiler, file, type });
 
-  it('геттер класса — отказ: JSON.stringify экземпляра его не несёт', () => {
+  it('a class getter is a rejection: JSON.stringify of an instance does not carry it', () => {
     expect(() => shape('GetterHolder')).toThrow(ContractDefinitionError);
     expect(() => shape('GetterHolder')).toThrow('g.y');
   });
 
-  it('object — объект или массив с чем угодно, а не пустой strip-объект', () => {
+  it('object is an object or an array with anything, not an empty strip object', () => {
     expect(shape('Obj')).toEqual({
       kind: 'object',
       unknownKeys: 'strip',
@@ -55,16 +55,16 @@ describe.each(COMPILERS)('TypeScript: форма на проводе, а не о
     });
   });
 
-  it('{} — любое значение, кроме null и undefined: форма его не выражает', () => {
+  it('{} is any value except null and undefined: the shape does not express it', () => {
     const outer = shape('Anything') as unknown as { fields: { v: { shape: { kind: string } } } };
     expect(outer.fields.v.shape.kind).toBe('opaque');
   });
 
-  it('бесконечно раскрывающийся генерик — отказ контракта, а не RangeError', () => {
+  it('an endlessly expanding generic is a contract rejection, not a RangeError', () => {
     expect(() => shape('DeepS')).toThrow(ContractDefinitionError);
   });
 
-  it('unknown и any: писатель вправе положить undefined — по JSON поле пропадёт', () => {
+  it('unknown and any: the writer may put undefined; over JSON the field disappears', () => {
     const outer = shape('Loose') as unknown as { fields: Record<string, { optional: boolean }> };
     expect([outer.fields.u?.optional, outer.fields.a?.optional]).toEqual([true, true]);
   });

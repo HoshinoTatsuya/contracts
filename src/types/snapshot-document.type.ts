@@ -1,6 +1,6 @@
 import type { ContractSnapshot } from './contract-snapshot.type';
 
-/** Снимок контрактов одной стороны — то, что коммитится в её репозиторий. */
+/** The contracts snapshot of one side: what is committed to its repository. */
 export interface SnapshotDocument {
   readonly format: string;
   readonly contracts: Readonly<Record<string, ContractSnapshot>>;

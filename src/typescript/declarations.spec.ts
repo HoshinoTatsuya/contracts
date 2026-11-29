@@ -2,14 +2,14 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 
 /**
- * Декларации, которые видит потребитель (от входов карты exports по
- * относительным импортам), не ссылаются на пакет `typescript`: у TS 7 его
- * вход — только версия, и `ts.Program`/`ts.Node` в декларациях дали бы TS2694
- * при `skipLibCheck: false`. Внутренние модули адаптера описывают узлы
- * типами 5.9 — их декларации потребителю недостижимы, и это проверяется
- * здесь же, обходом, а не списком файлов.
+ * The declarations a consumer sees (from the exports map entries along
+ * relative imports) do not reference the `typescript` package: in TS 7 its
+ * entry is only the version, and `ts.Program`/`ts.Node` in the declarations would give TS2694
+ * with `skipLibCheck: false`. Internal adapter modules describe nodes
+ * with 5.9 types: their declarations are unreachable for a consumer, and this is checked
+ * right here, by a walk, not by a list of files.
  *
- * Нужен собранный `dist` (`pnpm test` собирает его первым).
+ * The built `dist` is required (`pnpm test` builds it first).
  */
 const ROOT = join(__dirname, '..', '..');
 const ENTRIES = ['dist/index.d.ts', 'dist/typescript/index.d.ts', 'dist/jest/index.d.ts'];
@@ -30,7 +30,7 @@ const reachable = (): Map<string, string[]> => {
       const base = resolve(dirname(file), specifier).replace(/\.js$/, '');
       const target = [`${base}.d.ts`, join(base, 'index.d.ts')].find((candidate) => existsSync(candidate));
       if (target === undefined) {
-        throw new Error(`${relative(ROOT, file)}: импорт ${specifier} не найден среди деклараций`);
+        throw new Error(`${relative(ROOT, file)}: import ${specifier} is not found among the declarations`);
       }
       queue.push(target);
     }
@@ -38,8 +38,8 @@ const reachable = (): Map<string, string[]> => {
   return seen;
 };
 
-describe('декларации пакета без типов typescript', () => {
-  it('ни одна декларация, достижимая от входов, не импортирует typescript', () => {
+describe('package declarations without typescript types', () => {
+  it('no declaration reachable from the entries imports typescript', () => {
     const found = reachable();
     const offenders = [...found]
       .filter(([, specifiers]) =>
@@ -47,7 +47,7 @@ describe('декларации пакета без типов typescript', () =>
       )
       .map(([file]) => relative(ROOT, file));
     expect(offenders).toEqual([]);
-    // Выборка не выродилась: замер 17.11.2026 — 77 деклараций, среди них вход подпути и его программа.
+    // The sample did not degenerate: measured on 17.11.2026, 77 declarations, among them the subpath entry and its program.
     expect(found.size).toBeGreaterThan(60);
     expect([...found.keys()].map((file) => relative(ROOT, file))).toEqual(
       expect.arrayContaining([
@@ -57,7 +57,7 @@ describe('декларации пакета без типов typescript', () =>
     );
   });
 
-  it('контроль: внутренний модуль адаптера импортирует typescript — обход его находит, если он достижим', () => {
+  it('control: an internal adapter module imports typescript; the walk finds it if it is reachable', () => {
     const internal = readFileSync(join(ROOT, 'dist/types/engine-checker.type.d.ts'), 'utf8');
     expect([...internal.matchAll(SPECIFIER)].map((match) => match[1])).toContain('typescript');
     expect(reachable().has(join(ROOT, 'dist/types/engine-checker.type.d.ts'))).toBe(false);

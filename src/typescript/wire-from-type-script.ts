@@ -10,28 +10,28 @@ import { findDeclaration } from './find-declaration';
 import { withProgram } from './with-program';
 
 /**
- * Значения на проводе из исходника TypeScript — разбором и вычислением, а не
- * поиском подстроки: комментарий и запись числа (`20 * 60_000` против
- * `1_200_000`) на результат не влияют. Для стороны, которая ещё не объявляет
- * контракт через `defineContract`, а держит словарь констант.
+ * Wire values from a TypeScript source, by parsing and evaluation, not by
+ * substring search: a comment and the number spelling (`20 * 60_000` against
+ * `1_200_000`) do not affect the result. For a side that does not declare the
+ * contract through `defineContract` yet but keeps a dictionary of constants.
  *
- * Пути — как у `wireFromValues` с объектом `{ ИМЯ }`: `QUEUE_NAMES.scan`,
- * `KEYS.lock`. Узнаются: строки, числа (с `+ - * / % **` и унарным минусом),
- * `true`/`false`/`null`, шаблонные строки из констант, ссылки на константы и
- * члены enum (в том числе импортированные — через компилятор), вложенные
- * объекты и массивы, `Object.freeze(…)`, `as const`/`satisfies`, и
- * построители ключей — стрелочные функции, чьё тело — шаблон из параметров и
- * констант (`(id) => \`lock:${id}\`` → `lock:${0}`). Всё прочее — отказ:
- * «не смог разобрать» и «совпадает» — разные ответы.
+ * Paths are as in `wireFromValues` with the object `{ NAME }`: `QUEUE_NAMES.scan`,
+ * `KEYS.lock`. Recognized: strings, numbers (with `+ - * / % **` and unary minus),
+ * `true`/`false`/`null`, template strings from constants, references to constants and
+ * enum members (including imported ones, through the compiler), nested
+ * objects and arrays, `Object.freeze(…)`, `as const`/`satisfies`, and
+ * key builders: arrow functions whose body is a template of parameters and
+ * constants (`(id) => \`lock:${id}\`` → `lock:${0}`). Everything else is a rejection:
+ * "could not parse" and "matches" are different answers.
  *
- * Компилятор — установленный `typescript` 5.9/6.x или 7.x; без `program`
- * своя программа собирается и освобождается внутри вызова.
+ * The compiler is the installed `typescript` 5.9/6.x or 7.x; without `program`
+ * its own program is built and released within the call.
  */
 export function wireFromTypeScript(input: {
   readonly file: string;
   readonly names: readonly string[];
   readonly tsconfig?: string;
-  /** Пакет компилятора вместо `typescript` (см. `createProgram`). */
+  /** A compiler package instead of `typescript` (see `createProgram`). */
   readonly compiler?: string;
   readonly program?: TypeScriptProgram;
 }): Record<string, WireValue> {
@@ -40,23 +40,23 @@ export function wireFromTypeScript(input: {
     const { checker } = program;
     const source = program.sourceFile(resolve(input.file));
     if (source === undefined) {
-      throw new ContractDefinitionError('wire', input.file, 'файл не найден программой TypeScript');
+      throw new ContractDefinitionError('wire', input.file, 'file not found by the TypeScript program');
     }
     const values: Record<string, WireValue> = {};
     const fail = (path: string, node: ts.Node): never => {
       throw new ContractDefinitionError(
         'wire',
         path,
-        `форма значения не разобрана: ${node.getText(node.getSourceFile()).slice(0, 200)}`,
+        `the value form is not parsed: ${node.getText(node.getSourceFile()).slice(0, 200)}`,
       );
     };
-    // Ключ «a.b» и вложенный a: { b } дают один путь: второе значение молча затёрло бы первое.
+    // The key "a.b" and a nested a: { b } give the same path: the second value would silently overwrite the first.
     const put = (path: string, entry: WireValue): void => {
       if (Object.hasOwn(values, path)) {
         throw new ContractDefinitionError(
           'wire',
           path,
-          'два значения дают один путь (ключ с точкой рядом с вложенным объектом)',
+          'two values give the same path (a key with a dot next to a nested object)',
         );
       }
       setOwn(values, path, entry);
@@ -85,7 +85,7 @@ export function wireFromTypeScript(input: {
 
     type Scalar = string | number | boolean | null;
 
-    // let/var может быть переприсвоен до отправки: объявленное значение — не то, что уходит на провод.
+    // let/var may be reassigned before sending: the declared value is not what goes on the wire.
     const isConst = (declaration: ts.VariableDeclaration): boolean =>
       syntax.isVariableDeclarationList(declaration.parent) &&
       (declaration.parent.flags & syntax.NodeFlags.Const) !== 0;
@@ -93,11 +93,11 @@ export function wireFromTypeScript(input: {
       throw new ContractDefinitionError(
         'wire',
         path,
-        'объявлено через let/var: значение может быть переприсвоено до отправки — нужен const',
+        'declared with let/var: the value may be reassigned before sending; const is required',
       );
     };
 
-    /** Объявление, на которое указывает идентификатор или обращение к члену. */
+    /** The declaration an identifier or a member access points to. */
     const resolveNode = (node: ts.Expression, path: string): ts.Expression | number | string => {
       let symbol = checker.symbolAt(node);
       const first = symbol === undefined ? undefined : checker.valueDeclaration(symbol);
@@ -136,7 +136,7 @@ export function wireFromTypeScript(input: {
         return expression.text;
       }
       if (syntax.isNumericLiteral(expression)) {
-        // Разделители разрядов (`60_000`) компилятор в text уже снял.
+        // Digit separators (`60_000`) are already removed by the compiler in text.
         return Number(expression.text);
       }
       if (expression.kind === syntax.SyntaxKind.TrueKeyword) {
@@ -204,7 +204,7 @@ export function wireFromTypeScript(input: {
       return fail(path, expression);
     };
 
-    /** Построитель ключа — стрелка, функциональное выражение или объявление функции: тело — шаблон из параметров. */
+    /** A key builder is an arrow, a function expression or a function declaration: the body is a template of parameters. */
     const builder = (
       fn: ts.ArrowFunction | ts.FunctionExpression | ts.FunctionDeclaration,
       path: string,
@@ -266,7 +266,7 @@ export function wireFromTypeScript(input: {
             key = property.name.text;
             value = property.name;
           }
-          // Метод, геттер, spread и ключ, не сводимый к строке, — сюда же: ключа нет.
+          // A method, a getter, a spread and a key that does not reduce to a string go here too: there is no key.
           if (key === undefined || value === undefined) {
             fail(path, property as unknown as ts.Expression);
           }

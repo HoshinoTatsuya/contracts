@@ -4,7 +4,7 @@ import type { TypeScriptEngine } from '../types/type-script-engine.type';
 import type { TypeScriptProgram } from '../types/type-script-program.type';
 import { PROGRAM_ENTRIES } from './program-entries.constant';
 
-/** Движок и программа за значением `createProgram`; закрытая или чужая программа — отказ. */
+/** The engine and the program behind a `createProgram` value; a closed or foreign program is a rejection. */
 export function programEntry(program: TypeScriptProgram): {
   readonly engine: TypeScriptEngine;
   readonly program: EngineProgram;
@@ -12,11 +12,11 @@ export function programEntry(program: TypeScriptProgram): {
   const entry = PROGRAM_ENTRIES.get(program);
   if (entry === undefined) {
     throw new TypeScriptCompilerError(
-      'program — не значение createProgram этого пакета (программа TypeScript 5.9/6.x передаётся через createProgram)',
+      'program is not a createProgram value of this package (a TypeScript 5.9/6.x program is passed through createProgram)',
     );
   }
   if (entry.disposed) {
-    throw new TypeScriptCompilerError('программа TypeScript уже закрыта (dispose)');
+    throw new TypeScriptCompilerError('the TypeScript program is already closed (dispose)');
   }
   return entry;
 }

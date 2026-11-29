@@ -9,17 +9,17 @@ import { assertGitArgument } from './assert-git-argument';
 import { runGit } from './run-git';
 
 /**
- * Дерево ревизии репозитория во временном каталоге (`git archive`), а не его
- * рабочее дерево: открытая там ветка с незакоммиченными правками — это не та
- * версия, что развёрнута. Нужно, когда другая сторона ещё не публикует
- * снимок, и его приходится снимать с её исходников (`typeScriptContract`).
- * Каталог удаляет `dispose()`.
+ * The tree of a repository revision in a temporary directory (`git archive`), not its
+ * working tree: a branch checked out there with uncommitted edits is not the
+ * version that is deployed. Needed when the other side does not publish a
+ * snapshot yet, and it has to be taken from its sources (`typeScriptContract`).
+ * The directory is removed by `dispose()`.
  */
 export function exportTree(repo: string, ref: string): ExportedTree {
   const label = `git:${repo}#${ref}`;
-  assertGitArgument(ref, 'ревизия', label);
+  assertGitArgument(ref, 'revision', label);
   if (!existsSync(repo)) {
-    throw new PeerSnapshotUnavailableError(label, `нет репозитория ${repo}`);
+    throw new PeerSnapshotUnavailableError(label, `no repository ${repo}`);
   }
   const archive = runGit(['-C', repo, 'archive', '--format=tar', '--end-of-options', ref], { source: label });
   const dir = mkdtempSync(join(tmpdir(), 'contracts-tree-'));

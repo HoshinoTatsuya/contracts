@@ -7,10 +7,10 @@ import { stableJson } from './stable-json';
 import { tupleMinimum } from './tuple-minimum';
 
 /**
- * Каноническая форма: одно и то же значение на проводе — одна запись, как бы
- * его ни описали. Объединения уплощаются, повторы и `never` убираются,
- * строковые литералы сливаются в один `enum`, `true | false` — в `boolean`,
- * литерал поглощается простым типом того же вида, наборы строк сортируются.
+ * The canonical shape: the same wire value is one record, however
+ * it is described. Unions are flattened, repeats and `never` are removed,
+ * string literals merge into one `enum`, `true | false` into `boolean`,
+ * a literal is absorbed by a simple type of the same kind, string sets are sorted.
  */
 export function canonicalShape(shape: Shape): Shape {
   const sortedUnique = (values: readonly string[]): string[] => [...new Set(values)].sort();
@@ -40,12 +40,12 @@ export function canonicalShape(shape: Shape): Shape {
       }
     }
     if (flat.some((option) => option.kind === 'unknown')) {
-      // «Что угодно» поглощает варианты по ПРИЁМУ. Но вариант-объект (массив, словарь, непрозрачный узел)
-      // меняет выход — выбрасывает поля, если zod выберет его первым: зеркалу это различие видно.
+      // "Anything" absorbs the variants by ACCEPTANCE. But an object variant (an array, a record, an opaque node)
+      // changes the output: it drops fields if zod chooses it first; the mirror sees this difference.
       const shaping = flat.filter((option) =>
         ['object', 'record', 'array', 'tuple', 'union', 'opaque'].includes(option.kind),
       );
-      // `undefined` остаётся отдельным вариантом: член кортежа `unknown().optional()` может отсутствовать, `unknown()` — нет.
+      // `undefined` stays a separate variant: a tuple member `unknown().optional()` may be absent, `unknown()` may not.
       const absent = flat.some((option) => option.kind === 'undefined');
       const accepted: Shape = absent
         ? { kind: 'union', options: [{ kind: 'undefined' }, { kind: 'unknown' }] }
@@ -58,10 +58,10 @@ export function canonicalShape(shape: Shape): Shape {
         .map(([, option]) => option);
       return {
         kind: 'opaque',
-        reason: 'объединение с «что угодно»: варианты меняют только выход',
+        reason: 'a union with "anything": the variants change only the output',
         upper: accepted,
         exact: true,
-        ...(options.every(determined) ? { semantics: `варианты ${shapeKey(options)}` } : {}),
+        ...(options.every(determined) ? { semantics: `variants ${shapeKey(options)}` } : {}),
       };
     }
     const plainString = flat.some((option) => option.kind === 'string' && isPlain(option));
@@ -77,11 +77,11 @@ export function canonicalShape(shape: Shape): Shape {
           }
         }
       } else if (option.kind === 'template' && plainString) {
-        // Шаблон строки поглощается простой строкой.
+        // A string pattern is absorbed by a plain string.
       } else if (option.kind === 'literal' && typeof option.value === 'boolean') {
         booleans.add(option.value);
       } else if (option.kind === 'literal' && plainNumber) {
-        // Числовой литерал поглощается простым числом.
+        // A numeric literal is absorbed by a plain number.
       } else {
         rest.push(option);
       }
@@ -164,8 +164,8 @@ export function canonicalShape(shape: Shape): Shape {
         ...(shape.maxItems === undefined ? {} : { maxItems: shape.maxItems }),
       };
     case 'number': {
-      // Из двух нижних (верхних) границ остаётся более строгая; пустой диапазон — `never`.
-      // Бесконечная граница — не граница (и в JSON снимка её не записать).
+      // Of two lower (upper) bounds the stricter one remains; an empty range is `never`.
+      // An infinite bound is not a bound (and it cannot be written in the snapshot JSON).
       const finite = (value: number | undefined): number | undefined =>
         value !== undefined && Number.isFinite(value) ? value : undefined;
       const minimum = finite(shape.minimum);
@@ -200,7 +200,7 @@ export function canonicalShape(shape: Shape): Shape {
         items,
         ...(shape.rest === undefined ? {} : { rest: canonicalShape(shape.rest) }),
       };
-      // Требуемая длина пишется, только если её не выводят необязательные последние члены.
+      // The required length is written only if the optional trailing members do not imply it.
       return shape.minItems === undefined || shape.minItems === tupleMinimum(bare)
         ? bare
         : { ...bare, minItems: shape.minItems };
@@ -208,7 +208,7 @@ export function canonicalShape(shape: Shape): Shape {
     case 'opaque': {
       const upper = canonicalShape(shape.upper);
       if (shape.exact === true) {
-        // Меняет только выход: приём точный, узел остаётся — зеркалу важно, что выход другой.
+        // Changes only the output: acceptance is exact, the node stays: the mirror cares that the output is different.
         return {
           kind: 'opaque',
           reason: shape.reason,
@@ -217,7 +217,7 @@ export function canonicalShape(shape: Shape): Shape {
           ...(shape.semantics === undefined ? {} : { semantics: shape.semantics }),
         };
       }
-      // Непрозрачный узел, у которого «принято наверняка» совпало с «принято вообще», — точная форма.
+      // An opaque node whose "surely accepted" matched "accepted at all" is an exact shape.
       const lower = shape.lower === undefined ? undefined : canonicalShape(shape.lower);
       if (lower !== undefined && shape.semantics === undefined && stableJson(lower) === stableJson(upper)) {
         return upper;

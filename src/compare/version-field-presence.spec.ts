@@ -13,17 +13,17 @@ import type { ZodLike } from '../types/zod-like.type';
 import { compareSnapshots } from './compare-snapshots';
 
 /**
- * Вердикт сверки против ФАКТА: `write()` писателя → JSON → `read()` читателя.
- * «Совместимо» при отвергнутом факте — ложно-зелёное, ради которого
- * библиотека и существует.
+ * The comparison verdict against the FACT: the writer's `write()` → JSON → the reader's `read()`.
+ * "Compatible" with a rejected fact is a false green, the very thing
+ * the library exists for.
  *
- * - поле версии — часть payload: строгий читатель, типизированный
- *   `catchall`, корень-словарь и своё поле того же имени другого типа
- *   отвергают его — это нарушение, а не замечание;
- * - поле, принимающее `undefined` (zod 4.4+: `z.unknown()`, `z.any()`,
- *   объединение с `z.undefined()`), писатель вправе положить `undefined` —
- *   по JSON оно пропадёт, а читатель его требует;
- * - `refine` объекта с `path` не делает поле обязательным в границе `upper`.
+ * - the version field is part of the payload: a strict reader, a typed
+ *   `catchall`, a record root and its own field with the same name of another type
+ *   reject it: this is a violation, not a note;
+ * - a field that accepts `undefined` (zod 4.4+: `z.unknown()`, `z.any()`,
+ *   a union with `z.undefined()`): the writer may put `undefined`,
+ *   over JSON it disappears, and the reader requires it;
+ * - an object `refine` with `path` does not make a field required in the `upper` bound.
  */
 type Definition = Omit<ContractDefinition<ZodLike, undefined>, 'name' | 'version'> & {
   readonly version?: string;
@@ -45,12 +45,12 @@ const verdictOf = (
   let fact: string;
   try {
     R.read(JSON.parse(JSON.stringify(W.write(data as never))));
-    fact = 'принят';
+    fact = 'accepted';
   } catch {
-    fact = 'отвергнут';
+    fact = 'rejected';
   }
   const outcome =
-    verdict.violations.length > 0 ? 'нарушение' : verdict.unproven.length > 0 ? 'не доказано' : 'совместимо';
+    verdict.violations.length > 0 ? 'violation' : verdict.unproven.length > 0 ? 'not proven' : 'compatible';
   return {
     outcome,
     fact,
@@ -58,85 +58,85 @@ const verdictOf = (
   };
 };
 
-describe('поле версии писателя — часть его формы (versionField × legacy × политика читателя)', () => {
+describe('the writer version field is part of its shape (versionField × legacy × reader policy)', () => {
   const object = z.object({ a: z.number() });
   const rows: Array<[string, Definition, Definition, string, string]> = [
     [
-      'читатель без версии, корень-словарь чисел',
+      'reader without a version, a record root of numbers',
       { schema: object },
       { versionField: null, schema: z.record(z.string(), z.number()) },
-      'нарушение',
-      'отвергнут',
+      'violation',
+      'rejected',
     ],
     [
-      'читатель без версии, catchall чисел',
+      'reader without a version, catchall of numbers',
       { schema: object },
       { versionField: null, schema: object.catchall(z.number()) },
-      'нарушение',
-      'отвергнут',
+      'violation',
+      'rejected',
     ],
     [
-      'читатель без версии, своё contractVersion: number',
+      'reader without a version, its own contractVersion: number',
       { schema: object },
       { versionField: null, schema: z.object({ a: z.number(), contractVersion: z.number().optional() }) },
-      'нарушение',
-      'отвергнут',
+      'violation',
+      'rejected',
     ],
     [
-      'своё поле v + legacy, строгий читатель',
+      'its own field v + legacy, strict reader',
       { versionField: 'v', schema: object },
       { legacyVersion: '1.0.0', schema: z.strictObject({ a: z.number() }) },
-      'нарушение',
-      'отвергнут',
+      'violation',
+      'rejected',
     ],
     [
-      'своё поле v + legacy, catchall чисел',
+      'its own field v + legacy, catchall of numbers',
       { versionField: 'v', schema: object },
       { legacyVersion: '1.0.0', schema: object.catchall(z.number()) },
-      'нарушение',
-      'отвергнут',
+      'violation',
+      'rejected',
     ],
     [
-      'читатель без версии, строгий',
+      'reader without a version, strict',
       { schema: object },
       { versionField: null, schema: z.strictObject({ a: z.number() }) },
-      'нарушение',
-      'отвергнут',
+      'violation',
+      'rejected',
     ],
     [
-      'контроль: одно поле версии, строгий читатель',
+      'control: one version field, strict reader',
       { schema: object },
       { schema: z.strictObject({ a: z.number() }) },
-      'совместимо',
-      'принят',
+      'compatible',
+      'accepted',
     ],
     [
-      'контроль: читатель без версии, выбрасывает лишнее',
+      'control: reader without a version, drops the extra',
       { schema: object },
       { versionField: null, schema: object },
-      'совместимо',
-      'принят',
+      'compatible',
+      'accepted',
     ],
     [
-      'контроль: своё поле v + legacy, выбрасывающий читатель',
+      'control: its own field v + legacy, a dropping reader',
       { versionField: 'v', schema: object },
       { legacyVersion: '1.0.0', schema: object },
-      'совместимо',
-      'принят',
+      'compatible',
+      'accepted',
     ],
     [
-      'контроль: читатель без версии, catchall строк',
+      'control: reader without a version, catchall of strings',
       { schema: object },
       { versionField: null, schema: object.catchall(z.string()) },
-      'совместимо',
-      'принят',
+      'compatible',
+      'accepted',
     ],
     [
-      'контроль: писатель без версии, читатель с legacy',
+      'control: writer without a version, reader with legacy',
       { versionField: null, schema: object },
       { legacyVersion: '1.0.0', schema: z.strictObject({ a: z.number() }) },
-      'совместимо',
-      'принят',
+      'compatible',
+      'accepted',
     ],
   ];
   it.each(rows)('%s', (_name, writer, reader, outcome, fact) => {
@@ -144,7 +144,7 @@ describe('поле версии писателя — часть его форм�
     expect([result.outcome, result.fact]).toEqual([outcome, fact]);
   });
 
-  it('образцы писателя проверяются вместе с его полем версии', () => {
+  it('writer examples are checked together with its version field', () => {
     const W = defineContract({
       name: 'c',
       version: '1.0.0',
@@ -168,7 +168,7 @@ describe('поле версии писателя — часть его форм�
     ]);
   });
 
-  it('гейт runtime подставляет поле версии ПИСАТЕЛЯ: строгий читатель отвергает образец', () => {
+  it('the runtime gate substitutes the WRITER version field: a strict reader rejects the example', () => {
     const dir = mkdtempSync(join(tmpdir(), 'contracts-version-gate-'));
     try {
       const W = defineContract({
@@ -204,7 +204,7 @@ describe('поле версии писателя — часть его форм�
         }
       });
       expect(failed).toHaveLength(1);
-      expect(failed[0]).toMatch(/нарушений вне известных расхождений нет/);
+      expect(failed[0]).toMatch(/no violations outside the known divergences/);
       expect(failed[0]).toMatch(/example-rejected examples\[0\].*Unrecognized key: "v"/s);
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -212,36 +212,36 @@ describe('поле версии писателя — часть его форм�
   });
 });
 
-describe('поле, принимающее undefined, на проводе необязательно (zod 4.4+)', () => {
+describe('a field that accepts undefined is optional on the wire (zod 4.4+)', () => {
   it.each([
     ['z.unknown()', z.unknown()],
     ['z.any()', z.any()],
-    ['union с z.undefined()', z.union([z.string(), z.undefined()])],
-  ])('%s у обеих сторон — нарушение field-may-be-missing, факт — отказ', (_name, field) => {
+    ['union with z.undefined()', z.union([z.string(), z.undefined()])],
+  ])('%s on both sides: a field-may-be-missing violation, the fact is a rejection', (_name, field) => {
     const schema = z.object({ id: z.string(), meta: field });
     const result = verdictOf({ schema }, { schema }, { id: 'x', meta: undefined });
-    expect(result).toEqual({ outcome: 'нарушение', fact: 'отвергнут', codes: ['field-may-be-missing meta'] });
+    expect(result).toEqual({ outcome: 'violation', fact: 'rejected', codes: ['field-may-be-missing meta'] });
   });
 
-  it('контроль: .optional() у обеих сторон — совместимо', () => {
+  it('control: .optional() on both sides is compatible', () => {
     const schema = z.object({ id: z.string(), meta: z.unknown().optional() });
     expect(verdictOf({ schema }, { schema }, { id: 'x', meta: undefined })).toEqual({
-      outcome: 'совместимо',
-      fact: 'принят',
+      outcome: 'compatible',
+      fact: 'accepted',
       codes: [],
     });
   });
 
-  it('словарь с конечным набором ключей и значением unknown: вердикт согласован с фактом', () => {
+  it('a record with a finite key set and an unknown value: the verdict agrees with the fact', () => {
     const schema = z.object({ m: z.record(z.enum(['a']), z.unknown()) });
     const result = verdictOf({ schema }, { schema }, { m: { a: undefined } });
-    // zod принимает словарь без ключа, значение которого принимает undefined, — и сверка это знает.
-    expect([result.outcome, result.fact]).toEqual(['совместимо', 'принят']);
+    // zod accepts a record without a key whose value accepts undefined, and the comparison knows it.
+    expect([result.outcome, result.fact]).toEqual(['compatible', 'accepted']);
   });
 });
 
-describe('refine объекта с path не делает поле обязательным в upper', () => {
-  it('«хотя бы одно из a/b» с path b у писателя против читателя, требующего b', () => {
+describe('an object refine with path does not make a field required in upper', () => {
+  it('"at least one of a/b" with path b on the writer against a reader requiring b', () => {
     const writer = z
       .object({ a: z.string().optional(), b: z.string().optional() })
       .refine((value) => value.a !== undefined || value.b !== undefined, { path: ['b'] });
@@ -250,16 +250,16 @@ describe('refine объекта с path не делает поле обязат�
       { versionField: null, schema: z.object({ a: z.string().optional(), b: z.string() }) },
       { a: 'x' },
     );
-    expect(result).toEqual({ outcome: 'нарушение', fact: 'отвергнут', codes: ['field-may-be-missing b'] });
+    expect(result).toEqual({ outcome: 'violation', fact: 'rejected', codes: ['field-may-be-missing b'] });
   });
 
-  it('контроль: refine без path и обязательное поле — обязательность прежняя', () => {
+  it('control: refine without path and a required field: requiredness as before', () => {
     const writer = z.object({ a: z.string(), b: z.string().optional() }).refine(() => true);
     const result = verdictOf(
       { versionField: null, schema: writer },
       { versionField: null, schema: z.object({ a: z.string() }) },
       { a: 'x' },
     );
-    expect([result.outcome, result.fact]).toEqual(['совместимо', 'принят']);
+    expect([result.outcome, result.fact]).toEqual(['compatible', 'accepted']);
   });
 });

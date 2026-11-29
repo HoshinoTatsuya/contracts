@@ -1,68 +1,68 @@
 import { deepFreeze } from '../deep-freeze';
 
-/** Коды находок. Строки стабильны: ими адресуются известные расхождения (`known`). */
+/** Finding codes. The strings are stable: known divergences (`known`) are addressed by them. */
 export const FINDING_CODE = {
-  /** Читатель требует поле, писатель его не кладёт. */
+  /** The reader requires a field, the writer does not put it. */
   fieldRequiredMissing: 'field-required-missing',
-  /** Читатель требует поле, писатель вправе его опустить. */
+  /** The reader requires a field, the writer may omit it. */
   fieldMayBeMissing: 'field-may-be-missing',
-  /** Писатель кладёт поле, строгий читатель отвергнет сообщение целиком. */
+  /** The writer puts a field, a strict reader will reject the whole message. */
   fieldRejected: 'field-rejected',
-  /** Писатель кладёт поле, читатель его не знает и молча выбрасывает. */
+  /** The writer puts a field, the reader does not know it and silently drops it. */
   fieldUnread: 'field-unread',
-  /** Читатель читает необязательное поле, писатель его не кладёт. */
+  /** The reader reads an optional field, the writer does not put it. */
   fieldUnsent: 'field-unsent',
-  /** Писатель вправе слать произвольные поля, строгий читатель их отвергнет. */
+  /** The writer may send arbitrary fields, a strict reader will reject them. */
   openToStrict: 'open-to-strict',
-  /** Вид значения несовместим (строка против числа, объект против массива). */
+  /** The value kind is incompatible (string vs number, object vs array). */
   typeChanged: 'type-changed',
-  /** Писатель вправе слать строку на проводе, которой читатель не знает. */
+  /** The writer may send a string on the wire that the reader does not know. */
   wireValueUnknown: 'wire-value-unknown',
-  /** Литерал разошёлся. */
+  /** A literal diverged. */
   literalChanged: 'literal-changed',
-  /** Читатель строже писателя: длина, шаблон, диапазон, целое. */
+  /** The reader is stricter than the writer: length, pattern, range, integer. */
   constraintNarrowed: 'constraint-narrowed',
-  /** Вариант объединения писателя не принимает ни один вариант читателя. */
+  /** A writer union variant is accepted by no reader variant. */
   unionOptionUnmatched: 'union-option-unmatched',
   /**
-   * Совместимость не доказана: форма не выражает семантику (`coerce`,
-   * `preprocess`, `transform`, `refine`, проверка после `trim`, `catch`,
-   * пересекающийся `xor`…) или писатель пропускает поля вне формы, которые
-   * читатель проверит. Красное, пока не внесено в известные расхождения с
-   * причиной.
+   * Compatibility is not proven: the shape does not express the semantics (`coerce`,
+   * `preprocess`, `transform`, `refine`, a check after `trim`, `catch`,
+   * an overlapping `xor`…) or the writer passes fields outside the shape that
+   * the reader will check. Red until it is added to the known divergences with
+   * a reason.
    */
   notProven: 'not-proven',
-  /** Значение не переживает JSON: `Date` (едет строкой), `bigint`, `undefined` в массиве (едет `null`). */
+  /** The value does not survive JSON: `Date` (travels as a string), `bigint`, `undefined` in an array (travels as `null`). */
   jsonLossy: 'json-lossy',
-  /** Длина кортежа разошлась. */
+  /** The tuple length diverged. */
   tupleLength: 'tuple-length',
-  /** Режим зеркала: копии различаются. */
+  /** Mirror mode: the copies differ. */
   mirrorDifference: 'mirror-difference',
-  /** Значение на проводе (очередь, ключ, маршрут) разошлось. */
+  /** A wire value (queue, key, route) diverged. */
   wireConstantChanged: 'wire-constant-changed',
-  /** Значение на проводе есть у другой стороны и пропало здесь. */
+  /** A wire value exists on the other side and disappeared here. */
   wireConstantMissing: 'wire-constant-missing',
-  /** Значение на проводе есть здесь, другая сторона его не знает. */
+  /** A wire value exists here, the other side does not know it. */
   wireConstantUnknown: 'wire-constant-unknown',
-  /** Контракт есть у одной стороны и нет у другой. */
+  /** A contract exists on one side and not on the other. */
   contractMissing: 'contract-missing',
-  /** Ни одна из сторон не пишет то, что другая читает. */
+  /** Neither side writes what the other reads. */
   rolesMismatch: 'roles-mismatch',
-  /** Мажорные версии разошлись: читатель отвергнет каждое сообщение. */
+  /** Major versions diverged: the reader will reject every message. */
   majorMismatch: 'major-mismatch',
-  /** Поле версии в payload у сторон разное: читатель не найдёт версию. */
+  /** The version field in the payload differs between the sides: the reader will not find the version. */
   versionFieldMismatch: 'version-field-mismatch',
-  /** Форма изменилась, версия та же: на рантайме изменение не различимо. */
+  /** The shape changed, the version is the same: at runtime the change is indistinguishable. */
   versionNotBumped: 'version-not-bumped',
-  /** Версия снизилась относительно прежнего снимка. */
+  /** The version went down relative to the previous snapshot. */
   versionDecreased: 'version-decreased',
-  /** Образец писателя читатель не принимает. */
+  /** The reader does not accept the writer's example. */
   exampleRejected: 'example-rejected',
-  /** У маршрута контракта нет обработчика: вызов получит «no handler». */
+  /** A contract route has no handler: the call will get "no handler". */
   routeUnhandled: 'route-unhandled',
-  /** У маршрута два обработчика: ответит тот, кто зарегистрировался позже. */
+  /** A route has two handlers: the one that registered later will answer. */
   routeDuplicated: 'route-duplicated',
-  /** Обработчик слушает строку, которой нет в контракте. */
+  /** A handler listens to a string that is not in the contract. */
   routeUndeclared: 'route-undeclared',
 } as const;
 

@@ -2,9 +2,9 @@ import type { Shape } from '../types/shape.type';
 import { compareShapes } from './compare-shapes';
 
 /**
- * «Золотая» таблица: точный итог (код, путь, ТЕКСТ) на каждый случай. Ожидания записаны
- * генератором с собранного пакета и прочитаны глазами; изменение поведения или текста находки
- * обязано менять эту таблицу осознанно.
+ * A "golden" table: the exact outcome (code, path, TEXT) for every case. The expectations were written
+ * by a generator from the built package and read by eye; a change of behaviour or of a finding text
+ * must change this table deliberately.
  */
 
 type Options = Omit<Parameters<typeof compareShapes>[2], 'contract' | 'mode'> & {
@@ -17,424 +17,434 @@ interface Expected {
 }
 const CASES: ReadonlyArray<readonly [string, Shape, Shape, Options, Expected]> = [
   [
-    'числа: та же форма',
+    'numbers: the same shape',
     { kind: 'number' },
     { kind: 'number' },
     {},
     { violations: [], unproven: [], notes: [] },
   ],
   [
-    'числа: читатель целое',
+    'numbers: integer reader',
     { kind: 'number' },
     { kind: 'number', integer: true },
     {},
     {
       violations: [
-        'constraint-narrowed  — корень: читатель строже писателя — только целые, писатель вправе слать дробные',
+        'constraint-narrowed  — root: the reader is stricter than the writer: integers only, the writer may send fractions',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'числа: нижняя граница строже',
+    'numbers: stricter lower bound',
     { kind: 'number', minimum: 0 },
     { kind: 'number', minimum: 1 },
     {},
     {
       violations: [
-        'constraint-narrowed  — корень: читатель строже писателя — нижняя граница ≥ 1, у писателя 0',
+        'constraint-narrowed  — root: the reader is stricter than the writer: lower bound ≥ 1, the writer has 0',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'числа: нижняя граница — исключающая против включающей',
+    'numbers: lower bound, exclusive against inclusive',
     { kind: 'number', minimum: 1 },
     { kind: 'number', exclusiveMinimum: 1 },
     {},
     {
       violations: [
-        'constraint-narrowed  — корень: читатель строже писателя — нижняя граница > 1, у писателя 1',
+        'constraint-narrowed  — root: the reader is stricter than the writer: lower bound > 1, the writer has 1',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'числа: исключающая у обоих',
+    'numbers: exclusive on both',
     { kind: 'number', exclusiveMinimum: 1 },
     { kind: 'number', exclusiveMinimum: 1 },
     {},
     { violations: [], unproven: [], notes: [] },
   ],
   [
-    'числа: включающая шире исключающей писателя',
+    'numbers: inclusive wider than the writer exclusive',
     { kind: 'number', exclusiveMinimum: 1 },
     { kind: 'number', minimum: 1 },
     {},
     { violations: [], unproven: [], notes: [] },
   ],
   [
-    'числа: обе нижние у писателя, исключающая выше',
+    'numbers: both lower bounds on the writer, the exclusive one higher',
     { kind: 'number', minimum: 0, exclusiveMinimum: 2 },
     { kind: 'number', minimum: 1 },
     {},
     { violations: [], unproven: [], notes: [] },
   ],
   [
-    'числа: верхняя граница строже',
+    'numbers: stricter upper bound',
     { kind: 'number', maximum: 10 },
     { kind: 'number', maximum: 5 },
     {},
     {
       violations: [
-        'constraint-narrowed  — корень: читатель строже писателя — верхняя граница ≤ 5, у писателя 10',
+        'constraint-narrowed  — root: the reader is stricter than the writer: upper bound ≤ 5, the writer has 10',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'числа: верхняя исключающая против включающей',
+    'numbers: upper exclusive against inclusive',
     { kind: 'number', maximum: 5 },
     { kind: 'number', exclusiveMaximum: 5 },
     {},
     {
       violations: [
-        'constraint-narrowed  — корень: читатель строже писателя — верхняя граница < 5, у писателя 5',
+        'constraint-narrowed  — root: the reader is stricter than the writer: upper bound < 5, the writer has 5',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'числа: обе верхние у писателя, исключающая ниже',
+    'numbers: both upper bounds on the writer, the exclusive one lower',
     { kind: 'number', maximum: 10, exclusiveMaximum: 3 },
     { kind: 'number', maximum: 5 },
     {},
     { violations: [], unproven: [], notes: [] },
   ],
   [
-    'числа: кратность',
+    'numbers: multiple of',
     { kind: 'number', multipleOf: 4 },
     { kind: 'number', multipleOf: 2 },
     {},
     { violations: [], unproven: [], notes: [] },
   ],
   [
-    'числа: кратность не делится',
+    'numbers: multiple does not divide',
     { kind: 'number', multipleOf: 3 },
     { kind: 'number', multipleOf: 2 },
     {},
     {
-      violations: ['constraint-narrowed  — корень: читатель строже писателя — кратность 2'],
+      violations: ['constraint-narrowed  — root: the reader is stricter than the writer: multiple of 2'],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'числа: кратность у читателя, у писателя нет',
+    'numbers: multiple on the reader, none on the writer',
     { kind: 'number' },
     { kind: 'number', multipleOf: 2 },
     {},
     {
-      violations: ['constraint-narrowed  — корень: читатель строже писателя — кратность 2'],
+      violations: ['constraint-narrowed  — root: the reader is stricter than the writer: multiple of 2'],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'строки: длина',
+    'strings: length',
     { kind: 'string', minLength: 1, maxLength: 9 },
     { kind: 'string', minLength: 2, maxLength: 5 },
     {},
     {
       violations: [
-        'constraint-narrowed  — корень: читатель строже писателя — длина не меньше 2, у писателя 1; длина не больше 5, у писателя 9',
+        'constraint-narrowed  — root: the reader is stricter than the writer: length at least 2, the writer has 1; length at most 5, the writer has 9',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'строки: длина без потолка у писателя',
+    'strings: length without a ceiling on the writer',
     { kind: 'string' },
     { kind: 'string', maxLength: 5 },
     {},
     {
       violations: [
-        'constraint-narrowed  — корень: читатель строже писателя — длина не больше 5, у писателя без потолка',
+        'constraint-narrowed  — root: the reader is stricter than the writer: length at most 5, the writer has no ceiling',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'строки: шаблон и формат',
+    'strings: pattern and format',
     { kind: 'string' },
     { kind: 'string', patterns: ['/^a/'], formats: ['email'] },
     {},
     {
       violations: [
-        'constraint-narrowed  — корень: читатель строже писателя — шаблон /^a/, которого нет у писателя; формат email, которого нет у писателя',
+        'constraint-narrowed  — root: the reader is stricter than the writer: pattern /^a/, which the writer does not have; format email, which the writer does not have',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'строки: тот же шаблон и формат',
+    'strings: the same pattern and format',
     { kind: 'string', patterns: ['/^a/'], formats: ['email'] },
     { kind: 'string', patterns: ['/^a/'], formats: ['email'] },
     {},
     { violations: [], unproven: [], notes: [] },
   ],
   [
-    'enum против enum',
+    'enum against enum',
     { kind: 'enum', values: ['a', 'b'] },
     { kind: 'enum', values: ['a'] },
     {},
     {
-      violations: ['wire-value-unknown  — корень: читатель не знает строк на проводе «b»'],
+      violations: ['wire-value-unknown  — root: the reader does not know the wire strings "b"'],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'enum против строки с длиной и шаблоном',
+    'enum against a string with length and pattern',
     { kind: 'enum', values: ['ab', 'abc', 'x'] },
     { kind: 'string', minLength: 2, maxLength: 2, patterns: ['/^a/i'] },
     {},
     {
-      violations: ['constraint-narrowed  — корень: читатель строже писателя — не примет строки «abc», «x»'],
+      violations: [
+        'constraint-narrowed  — root: the reader is stricter than the writer: will not accept the strings "abc", "x"',
+      ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'enum против строки с форматом',
+    'enum against a string with a format',
     { kind: 'enum', values: ['a'] },
     { kind: 'string', formats: ['email'] },
     {},
     {
       violations: [],
       unproven: [
-        'not-proven  — корень: читатель проверяет формат email, а строки писателя «a» снимок по формату проверить не может',
+        'not-proven  — root: the reader checks the format email, and the snapshot cannot check the writer strings "a" against the format',
       ],
       notes: [],
     },
   ],
   [
-    'enum против шаблона',
+    'enum against a pattern',
     { kind: 'enum', values: ['lock:1', 'x'] },
     { kind: 'template', pattern: '^lock:[\\s\\S]{0,}$' },
     {},
     {
       violations: [
-        'constraint-narrowed  — корень: читатель строже писателя — шаблон /^lock:[\\s\\S]{0,}$/ не примет «x»',
+        'constraint-narrowed  — root: the reader is stricter than the writer: pattern /^lock:[\\s\\S]{0,}$/ will not accept "x"',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'enum против числа',
+    'enum against a number',
     { kind: 'enum', values: ['a'] },
     { kind: 'number' },
     {},
     {
-      violations: ['type-changed  — корень: писатель шлёт строка «a», читатель ждёт число'],
+      violations: ['type-changed  — root: the writer sends string "a", the reader expects number'],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'литерал против литерала',
+    'literal against literal',
     { kind: 'literal', value: 1 },
     { kind: 'literal', value: 2 },
     {},
-    { violations: ['literal-changed  — корень: писатель шлёт 1, читатель ждёт 2'], unproven: [], notes: [] },
+    {
+      violations: ['literal-changed  — root: the writer sends 1, the reader expects 2'],
+      unproven: [],
+      notes: [],
+    },
   ],
   [
-    'литерал true против boolean',
+    'literal true against boolean',
     { kind: 'literal', value: true },
     { kind: 'boolean' },
     {},
     { violations: [], unproven: [], notes: [] },
   ],
   [
-    'литерал против числа с границей и кратностью',
+    'literal against a number with a bound and a multiple',
     { kind: 'literal', value: 3 },
     { kind: 'number', minimum: 4, multipleOf: 2, integer: true },
     {},
     {
       violations: [
-        'constraint-narrowed  — корень: читатель строже писателя — нижняя граница ≥ 4, у писателя 3; кратность 2',
+        'constraint-narrowed  — root: the reader is stricter than the writer: lower bound ≥ 4, the writer has 3; multiple of 2',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'дробный литерал против целого',
+    'fractional literal against integer',
     { kind: 'literal', value: 1.5 },
     { kind: 'number', integer: true },
     {},
     {
       violations: [
-        'constraint-narrowed  — корень: читатель строже писателя — только целые, писатель вправе слать дробные',
+        'constraint-narrowed  — root: the reader is stricter than the writer: integers only, the writer may send fractions',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'литерал против строки',
+    'literal against string',
     { kind: 'literal', value: 1 },
     { kind: 'string' },
     {},
     {
-      violations: ['type-changed  — корень: писатель шлёт литерал 1, читатель ждёт строка'],
+      violations: ['type-changed  — root: the writer sends literal 1, the reader expects string'],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'строка против enum',
+    'string against enum',
     { kind: 'string' },
     { kind: 'enum', values: ['a'] },
     {},
     {
       violations: [
-        'wire-value-unknown  — корень: писатель вправе слать любую строку, читатель принимает только строка «a»',
+        'wire-value-unknown  — root: the writer may send any string, the reader accepts only string "a"',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'строка против шаблона',
+    'string against pattern',
     { kind: 'string' },
     { kind: 'template', pattern: '^x$' },
     {},
     {
       violations: [
-        'constraint-narrowed  — корень: читатель строже писателя — шаблон /^x$/, писатель вправе слать любую строку',
+        'constraint-narrowed  — root: the reader is stricter than the writer: pattern /^x$/, the writer may send any string',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'строка против числа',
+    'string against number',
     { kind: 'string' },
     { kind: 'number' },
     {},
     {
-      violations: ['type-changed  — корень: писатель шлёт строка, читатель ждёт число'],
+      violations: ['type-changed  — root: the writer sends string, the reader expects number'],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'шаблон против шаблона',
+    'pattern against pattern',
     { kind: 'template', pattern: '^a$' },
     { kind: 'template', pattern: '^b$' },
     {},
     {
-      violations: ['constraint-narrowed  — корень: читатель строже писателя — шаблон /^b$/ вместо /^a$/'],
+      violations: [
+        'constraint-narrowed  — root: the reader is stricter than the writer: pattern /^b$/ instead of /^a$/',
+      ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'шаблон против того же шаблона',
+    'pattern against the same pattern',
     { kind: 'template', pattern: '^a$' },
     { kind: 'template', pattern: '^a$' },
     {},
     { violations: [], unproven: [], notes: [] },
   ],
   [
-    'шаблон против строки с шаблоном',
+    'pattern against a string with a pattern',
     { kind: 'template', pattern: '^a$' },
     { kind: 'string', patterns: ['/^a$/'] },
     {},
     { violations: [], unproven: [], notes: [] },
   ],
   [
-    'шаблон против числа',
+    'pattern against number',
     { kind: 'template', pattern: '^a$' },
     { kind: 'number' },
     {},
     {
-      violations: ['type-changed  — корень: писатель шлёт строка по шаблону /^a$/, читатель ждёт число'],
+      violations: ['type-changed  — root: the writer sends string matching /^a$/, the reader expects number'],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'boolean против литерала',
+    'boolean against literal',
     { kind: 'boolean' },
     { kind: 'literal', value: true },
     {},
     {
-      violations: ['constraint-narrowed  — корень: читатель строже писателя — принимает только true'],
+      violations: ['constraint-narrowed  — root: the reader is stricter than the writer: accepts only true'],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'boolean против строки',
+    'boolean against string',
     { kind: 'boolean' },
     { kind: 'string' },
     {},
     {
-      violations: ['type-changed  — корень: писатель шлёт булево, читатель ждёт строка'],
+      violations: ['type-changed  — root: the writer sends boolean, the reader expects string'],
       unproven: [],
       notes: [],
     },
   ],
-  ['null против null', { kind: 'null' }, { kind: 'null' }, {}, { violations: [], unproven: [], notes: [] }],
+  ['null against null', { kind: 'null' }, { kind: 'null' }, {}, { violations: [], unproven: [], notes: [] }],
   [
-    'null против строки',
+    'null against string',
     { kind: 'null' },
     { kind: 'string' },
     {},
     {
-      violations: ['type-changed  — корень: писатель шлёт null, читатель ждёт строка'],
+      violations: ['type-changed  — root: the writer sends null, the reader expects string'],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'undefined против undefined',
+    'undefined against undefined',
     { kind: 'undefined' },
     { kind: 'undefined' },
     {},
     { violations: [], unproven: [], notes: [] },
   ],
   [
-    'unknown писателя против строки',
+    'writer unknown against string',
     { kind: 'unknown' },
     { kind: 'string' },
     {},
     {
-      violations: ['type-changed  — корень: писатель не описывает тип (что угодно), читатель ждёт строка'],
+      violations: [
+        'type-changed  — root: the writer does not describe the type (anything), the reader expects string',
+      ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'что угодно у читателя',
+    'anything on the reader',
     { kind: 'string' },
     { kind: 'unknown' },
     {},
     { violations: [], unproven: [], notes: [] },
   ],
   [
-    'never у писателя',
+    'never on the writer',
     { kind: 'never' },
     { kind: 'string' },
     {},
@@ -446,59 +456,59 @@ const CASES: ReadonlyArray<readonly [string, Shape, Shape, Options, Expected]> =
     { kind: 'bigint' },
     {},
     {
-      violations: ['json-lossy  — корень: bigint не переживает JSON (JSON.stringify отказывает)'],
+      violations: ['json-lossy  — root: bigint does not survive JSON (JSON.stringify refuses)'],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'Date против Date',
+    'Date against Date',
     { kind: 'date' },
     { kind: 'date' },
     {},
     {
       violations: [
-        'json-lossy  — корень: читатель ждёт Date, а по JSON дата едет строкой — z.date() её отвергнет (нужен z.coerce.date() или z.iso.datetime())',
+        'json-lossy  — root: the reader expects Date, but over JSON a date travels as a string; z.date() will reject it (use z.coerce.date() or z.iso.datetime())',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'Date против строки',
+    'Date against string',
     { kind: 'date' },
     { kind: 'string' },
     {},
     { violations: [], unproven: [], notes: [] },
   ],
   [
-    'Date против строки с форматом: год вне 0000–9999 — расширенный год, не доказано',
+    'Date against a string with a format: a year outside 0000–9999 is the extended year, not proven',
     { kind: 'date' },
     { kind: 'string', formats: ['datetime'] },
     {},
     {
       violations: [],
       unproven: [
-        'not-proven  — корень: Date писателя едет строкой toISOString (с годом вне 0000–9999 — расширенный год «+010000-…»), а читатель проверяет datetime — снимок не доказывает, что примет каждую дату',
+        'not-proven  — root: the writer Date travels as a toISOString string (with a year outside 0000–9999 it is the extended year "+010000-…"), but the reader checks datetime: the snapshot does not prove that it will accept every date',
       ],
       notes: [],
     },
   ],
   [
-    'строка против Date',
+    'string against Date',
     { kind: 'string' },
     { kind: 'date' },
     {},
     {
       violations: [
-        'json-lossy  — корень: читатель ждёт Date, а по JSON дата едет строкой — z.date() её отвергнет (нужен z.coerce.date() или z.iso.datetime())',
+        'json-lossy  — root: the reader expects Date, but over JSON a date travels as a string; z.date() will reject it (use z.coerce.date() or z.iso.datetime())',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'объект: поле выброшено, переименование',
+    'object: a field dropped, a rename',
     {
       kind: 'object',
       fields: {
@@ -518,16 +528,16 @@ const CASES: ReadonlyArray<readonly [string, Shape, Shape, Options, Expected]> =
     {},
     {
       violations: [
-        'field-required-missing y — «y»: читатель требует поле, а писатель его не кладёт (похоже на переименование «y» ↔ «x»)',
+        'field-required-missing y — "y": the reader requires the field, but the writer does not put it (looks like a rename "y" ↔ "x")',
       ],
       unproven: [],
       notes: [
-        'field-unread x — «x»: писатель кладёт поле, которого читатель не знает, — оно будет молча выброшено (похоже на переименование «x» ↔ «y»)',
+        'field-unread x — "x": the writer puts a field that the reader does not know; it will be silently dropped (looks like a rename "x" ↔ "y")',
       ],
     },
   ],
   [
-    'объект: два похожих поля — без подсказки',
+    'object: two similar fields, no hint',
     { kind: 'object', fields: { x: { optional: false, shape: { kind: 'number' } } }, unknownKeys: 'strip' },
     {
       kind: 'object',
@@ -540,28 +550,28 @@ const CASES: ReadonlyArray<readonly [string, Shape, Shape, Options, Expected]> =
     {},
     {
       violations: [
-        'field-required-missing y — «y»: читатель требует поле, а писатель его не кладёт (похоже на переименование «y» ↔ «x»)',
+        'field-required-missing y — "y": the reader requires the field, but the writer does not put it (looks like a rename "y" ↔ "x")',
       ],
       unproven: [],
       notes: [
-        'field-unread x — «x»: писатель кладёт поле, которого читатель не знает, — оно будет молча выброшено',
-        'field-unsent z — «z»: читатель читает необязательное поле, а писатель его не кладёт (похоже на переименование «z» ↔ «x»)',
+        'field-unread x — "x": the writer puts a field that the reader does not know; it will be silently dropped',
+        'field-unsent z — "z": the reader reads an optional field, but the writer does not put it (looks like a rename "z" ↔ "x")',
       ],
     },
   ],
   [
-    'объект: обязательное у читателя, писатель вправе опустить',
+    'object: required on the reader, the writer may omit it',
     { kind: 'object', fields: { a: { optional: true, shape: { kind: 'string' } } }, unknownKeys: 'strip' },
     { kind: 'object', fields: { a: { optional: false, shape: { kind: 'string' } } }, unknownKeys: 'strip' },
     {},
     {
-      violations: ['field-may-be-missing a — «a»: обязательно для читателя, а писатель вправе его опустить'],
+      violations: ['field-may-be-missing a — "a": required for the reader, but the writer may omit it'],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'объект: строгий читатель',
+    'object: strict reader',
     {
       kind: 'object',
       fields: {
@@ -574,14 +584,14 @@ const CASES: ReadonlyArray<readonly [string, Shape, Shape, Options, Expected]> =
     {},
     {
       violations: [
-        'field-rejected b — «b»: писатель кладёт поле, которого строгий читатель не знает, — сообщение будет отвергнуто',
+        'field-rejected b — "b": the writer puts a field that the strict reader does not know; the message will be rejected',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'объект: читатель keep с типом',
+    'object: keep reader with a type',
     {
       kind: 'object',
       fields: {
@@ -598,55 +608,57 @@ const CASES: ReadonlyArray<readonly [string, Shape, Shape, Options, Expected]> =
     },
     {},
     {
-      violations: ['type-changed b — «b»: писатель шлёт число, читатель ждёт строка'],
+      violations: ['type-changed b — "b": the writer sends number, the reader expects string'],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'объект: открытый писатель против строгого',
+    'object: open writer against strict',
     { kind: 'object', fields: {}, unknownKeys: 'keep', rest: { kind: 'unknown' } },
     { kind: 'object', fields: {}, unknownKeys: 'reject' },
     {},
     {
       violations: [
-        'open-to-strict {*} — корень: писатель вправе класть произвольные поля, строгий читатель отвергнет сообщение',
+        'open-to-strict {*} — root: the writer may put arbitrary fields, a strict reader will reject the message',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'объект: открытый писатель против открытого',
+    'object: open writer against open',
     { kind: 'object', fields: {}, unknownKeys: 'keep', rest: { kind: 'number' } },
     { kind: 'object', fields: {}, unknownKeys: 'keep', rest: { kind: 'string' } },
     {},
     {
-      violations: ['type-changed {*} — «{*}»: писатель шлёт число, читатель ждёт строка'],
+      violations: ['type-changed {*} — "{*}": the writer sends number, the reader expects string'],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'объект: открытый писатель против keep без rest',
+    'object: open writer against keep without rest',
     { kind: 'object', fields: {}, unknownKeys: 'keep', rest: { kind: 'number' } },
     { kind: 'object', fields: {}, unknownKeys: 'keep' },
     {},
     { violations: [], unproven: [], notes: [] },
   ],
   [
-    'объект: открытый писатель без rest против необязательного поля',
+    'object: open writer without rest against an optional field',
     { kind: 'object', fields: {}, unknownKeys: 'keep' },
     { kind: 'object', fields: { b: { optional: true, shape: { kind: 'string' } } }, unknownKeys: 'strip' },
     {},
     {
-      violations: ['type-changed b — «b»: писатель не описывает тип (что угодно), читатель ждёт строка'],
+      violations: [
+        'type-changed b — "b": the writer does not describe the type (anything), the reader expects string',
+      ],
       unproven: [],
-      notes: ['field-unread {*} — корень: произвольные поля писателя читатель молча выбрасывает'],
+      notes: ["field-unread {*} — root: the reader silently drops the writer's arbitrary fields"],
     },
   ],
   [
-    'объект: открытый писатель против strip',
+    'object: open writer against strip',
     {
       kind: 'object',
       fields: { a: { optional: false, shape: { kind: 'string' } } },
@@ -658,56 +670,56 @@ const CASES: ReadonlyArray<readonly [string, Shape, Shape, Options, Expected]> =
     {
       violations: [],
       unproven: [],
-      notes: ['field-unread {*} — корень: произвольные поля писателя читатель молча выбрасывает'],
+      notes: ["field-unread {*} — root: the reader silently drops the writer's arbitrary fields"],
     },
   ],
   [
-    'объект против словаря',
+    'object against record',
     { kind: 'object', fields: { a: { optional: false, shape: { kind: 'number' } } }, unknownKeys: 'strip' },
     { kind: 'record', key: { kind: 'enum', values: ['a', 'b'] }, value: { kind: 'number' } },
     {},
     { violations: [], unproven: [], notes: [] },
   ],
   [
-    'открытый объект против словаря',
+    'open object against record',
     { kind: 'object', fields: {}, unknownKeys: 'keep', rest: { kind: 'number' } },
     { kind: 'record', key: { kind: 'string', patterns: ['/^a/'] }, value: { kind: 'number' } },
     {},
     {
       violations: [
-        'constraint-narrowed {key} — «{key}»: читатель строже писателя — шаблон /^a/, которого нет у писателя',
+        'constraint-narrowed {key} — "{key}": the reader is stricter than the writer: pattern /^a/, which the writer does not have',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'объект против числа',
+    'object against number',
     { kind: 'object', fields: {}, unknownKeys: 'strip' },
     { kind: 'number' },
     {},
     {
-      violations: ['type-changed  — корень: писатель шлёт объект {}, читатель ждёт число'],
+      violations: ['type-changed  — root: the writer sends object {}, the reader expects number'],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'словарь против словаря',
+    'record against record',
     { kind: 'record', key: { kind: 'string' }, value: { kind: 'number' } },
     { kind: 'record', key: { kind: 'string', minLength: 1 }, value: { kind: 'string' } },
     {},
     {
       violations: [
-        'constraint-narrowed {key} — «{key}»: читатель строже писателя — длина не меньше 1, у писателя 0',
-        'type-changed {*} — «{*}»: писатель шлёт число, читатель ждёт строка',
+        'constraint-narrowed {key} — "{key}": the reader is stricter than the writer: length at least 1, the writer has 0',
+        'type-changed {*} — "{*}": the writer sends number, the reader expects string',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'словарь против keep-объекта',
+    'record against a keep object',
     { kind: 'record', key: { kind: 'string' }, value: { kind: 'number' } },
     {
       kind: 'object',
@@ -717,106 +729,106 @@ const CASES: ReadonlyArray<readonly [string, Shape, Shape, Options, Expected]> =
     },
     {},
     {
-      violations: ['type-changed {*} — «{*}»: писатель шлёт число, читатель ждёт строка'],
+      violations: ['type-changed {*} — "{*}": the writer sends number, the reader expects string'],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'словарь против strip-объекта',
+    'record against a strip object',
     { kind: 'record', key: { kind: 'string' }, value: { kind: 'number' } },
     { kind: 'object', fields: { a: { optional: true, shape: { kind: 'string' } } }, unknownKeys: 'strip' },
     {},
     {
-      violations: ['type-changed a — «a»: писатель шлёт число, читатель ждёт строка'],
+      violations: ['type-changed a — "a": the writer sends number, the reader expects string'],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'словарь против строгого объекта',
+    'record against a strict object',
     { kind: 'record', key: { kind: 'string' }, value: { kind: 'number' } },
     { kind: 'object', fields: { a: { optional: true, shape: { kind: 'number' } } }, unknownKeys: 'reject' },
     {},
     {
       violations: [
-        'open-to-strict {*} — корень: словарь писателя вправе нести любые ключи, строгий читатель отвергнет сообщение',
+        'open-to-strict {*} — root: the writer record may carry any keys, a strict reader will reject the message',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'словарь против объекта с обязательным полем',
+    'record against an object with a required field',
     { kind: 'record', key: { kind: 'string' }, value: { kind: 'number' } },
     { kind: 'object', fields: { a: { optional: false, shape: { kind: 'number' } } }, unknownKeys: 'strip' },
     {},
     {
-      violations: ['type-changed  — корень: писатель шлёт словарь число, читатель ждёт объект {a}'],
+      violations: ['type-changed  — root: the writer sends record number, the reader expects object {a}'],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'массивы: границы и элемент',
+    'arrays: bounds and element',
     { kind: 'array', element: { kind: 'number' }, minItems: 1, maxItems: 9 },
     { kind: 'array', element: { kind: 'string' }, minItems: 2, maxItems: 5 },
     {},
     {
       violations: [
-        'constraint-narrowed  — корень: читатель строже писателя — не меньше 2 элементов, у писателя 1; не больше 5 элементов, у писателя 9',
-        'type-changed [] — «[]»: писатель шлёт число, читатель ждёт строка',
+        'constraint-narrowed  — root: the reader is stricter than the writer: at least 2 elements, the writer has 1; at most 5 elements, the writer has 9',
+        'type-changed [] — "[]": the writer sends number, the reader expects string',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'массив без потолка у писателя',
+    'array without a ceiling on the writer',
     { kind: 'array', element: { kind: 'number' } },
     { kind: 'array', element: { kind: 'number' }, maxItems: 3 },
     {},
     {
       violations: [
-        'constraint-narrowed  — корень: читатель строже писателя — не больше 3 элементов, у писателя без потолка',
+        'constraint-narrowed  — root: the reader is stricter than the writer: at most 3 elements, the writer has no ceiling',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'массив против строки',
+    'array against string',
     { kind: 'array', element: { kind: 'number' } },
     { kind: 'string' },
     {},
     {
-      violations: ['type-changed  — корень: писатель шлёт массив число, читатель ждёт строка'],
+      violations: ['type-changed  — root: the writer sends array number, the reader expects string'],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'массив с undefined против массива с null',
+    'array with undefined against an array with null',
     { kind: 'array', element: { kind: 'union', options: [{ kind: 'number' }, { kind: 'undefined' }] } },
     { kind: 'array', element: { kind: 'union', options: [{ kind: 'number' }, { kind: 'null' }] } },
     {},
     { violations: [], unproven: [], notes: [] },
   ],
   [
-    'массив из одного undefined',
+    'array of one undefined',
     { kind: 'array', element: { kind: 'undefined' } },
     { kind: 'array', element: { kind: 'number' } },
     {},
     {
       violations: [
-        'json-lossy [] — «[]»: писатель вправе положить undefined — по JSON оно едет как null, а читатель null не примет',
+        'json-lossy [] — "[]": the writer may put undefined; over JSON it travels as null, and the reader will not accept null',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'кортеж против массива',
+    'tuple against array',
     {
       kind: 'tuple',
       items: [{ kind: 'number' }, { kind: 'union', options: [{ kind: 'string' }, { kind: 'undefined' }] }],
@@ -826,56 +838,52 @@ const CASES: ReadonlyArray<readonly [string, Shape, Shape, Options, Expected]> =
     {},
     {
       violations: [
-        'constraint-narrowed  — корень: читатель строже писателя — не меньше 3 элементов, кортеж писателя — от 1; не больше 5 элементов, кортеж писателя — с хвостом без потолка',
-        'type-changed [1] — «[1]»: писатель шлёт строка, читатель ждёт число',
-        'json-lossy [1] — «[1]»: писатель вправе положить undefined — по JSON оно едет как null, а читатель null не примет',
-        'type-changed [...] — «[...]»: писатель шлёт булево, читатель ждёт число',
+        'constraint-narrowed  — root: the reader is stricter than the writer: at least 3 elements, the writer tuple has from 1; at most 5 elements, the writer tuple has a rest without a ceiling',
+        'type-changed [1] — "[1]": the writer sends string, the reader expects number',
+        'json-lossy [1] — "[1]": the writer may put undefined; over JSON it travels as null, and the reader will not accept null',
+        'type-changed [...] — "[...]": the writer sends boolean, the reader expects number',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'кортеж с хвостом против массива с потолком',
+    'tuple with a rest against an array with a ceiling',
     { kind: 'tuple', items: [{ kind: 'number' }], rest: { kind: 'number' } },
     { kind: 'array', element: { kind: 'number' }, maxItems: 5 },
     {},
     {
       violations: [
-        'constraint-narrowed  — корень: читатель строже писателя — не больше 5 элементов, кортеж писателя — с хвостом без потолка',
+        'constraint-narrowed  — root: the reader is stricter than the writer: at most 5 elements, the writer tuple has a rest without a ceiling',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'кортеж: писатель длиннее',
+    'tuple: the writer is longer',
     { kind: 'tuple', items: [{ kind: 'number' }, { kind: 'number' }] },
     { kind: 'tuple', items: [{ kind: 'number' }] },
     {},
     {
-      violations: [
-        'tuple-length [1] — корень: писатель вправе прислать 2 элементов, читатель принимает не больше 1',
-      ],
+      violations: ['tuple-length [1] — root: the writer may send 2 elements, the reader accepts at most 1'],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'кортеж: читатель требует больше',
+    'tuple: the reader requires more',
     { kind: 'tuple', items: [{ kind: 'number' }] },
     { kind: 'tuple', items: [{ kind: 'number' }, { kind: 'string' }] },
     {},
     {
-      violations: [
-        'tuple-length [1] — корень: читатель требует не меньше 2 элементов, писатель вправе прислать 1',
-      ],
+      violations: ['tuple-length [1] — root: the reader requires at least 2 elements, the writer may send 1'],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'кортеж: читатель — необязательный член',
+    'tuple: the reader has an optional member',
     { kind: 'tuple', items: [{ kind: 'number' }] },
     {
       kind: 'tuple',
@@ -885,60 +893,60 @@ const CASES: ReadonlyArray<readonly [string, Shape, Shape, Options, Expected]> =
     { violations: [], unproven: [], notes: [] },
   ],
   [
-    'кортеж: хвост писателя, у читателя нет',
+    'tuple: a rest on the writer, none on the reader',
     { kind: 'tuple', items: [{ kind: 'number' }], rest: { kind: 'string' } },
     { kind: 'tuple', items: [{ kind: 'number' }] },
     {},
     {
       violations: [
-        'tuple-length [...] — корень: писатель вправе прислать сколько угодно элементов, читатель принимает не больше 1',
+        'tuple-length [...] — root: the writer may send any number of elements, the reader accepts at most 1',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'кортеж: хвост против хвоста',
+    'tuple: rest against rest',
     { kind: 'tuple', items: [{ kind: 'number' }], rest: { kind: 'string' } },
     { kind: 'tuple', items: [{ kind: 'number' }], rest: { kind: 'number' } },
     {},
     {
-      violations: ['type-changed [...] — «[...]»: писатель шлёт строка, читатель ждёт число'],
+      violations: ['type-changed [...] — "[...]": the writer sends string, the reader expects number'],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'кортеж: члены против хвоста читателя',
+    'tuple: members against the reader rest',
     { kind: 'tuple', items: [{ kind: 'number' }, { kind: 'string' }] },
     { kind: 'tuple', items: [{ kind: 'number' }], rest: { kind: 'string' } },
     {},
     { violations: [], unproven: [], notes: [] },
   ],
   [
-    'кортеж против строки',
+    'tuple against string',
     { kind: 'tuple', items: [{ kind: 'number' }] },
     { kind: 'string' },
     {},
     {
-      violations: ['type-changed  — корень: писатель шлёт кортеж из 1, читатель ждёт строка'],
+      violations: ['type-changed  — root: the writer sends tuple of 1, the reader expects string'],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'объединение писателя',
+    'writer union',
     { kind: 'union', options: [{ kind: 'string' }, { kind: 'number' }] },
     { kind: 'string' },
     {},
     {
-      violations: ['type-changed  — корень: писатель шлёт число, читатель ждёт строка'],
+      violations: ['type-changed  — root: the writer sends number, the reader expects string'],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'enum против объединения',
+    'enum against union',
     { kind: 'enum', values: ['a', 'b', 'c'] },
     {
       kind: 'union',
@@ -949,13 +957,13 @@ const CASES: ReadonlyArray<readonly [string, Shape, Shape, Options, Expected]> =
     },
     {},
     {
-      violations: ['wire-value-unknown  — корень: читатель не знает строк на проводе «b», «c»'],
+      violations: ['wire-value-unknown  — root: the reader does not know the wire strings "b", "c"'],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'enum против объединения с непрозрачным',
+    'enum against a union with an opaque variant',
     { kind: 'enum', values: ['a', 'b'] },
     {
       kind: 'union',
@@ -968,13 +976,13 @@ const CASES: ReadonlyArray<readonly [string, Shape, Shape, Options, Expected]> =
     {
       violations: [],
       unproven: [
-        'not-proven  — корень: читатель — строка (transform): что он примет из «строка «b»», форма не выражает; совместимость не доказана',
+        'not-proven  — root: the reader is string (transform): what it will accept of "string "b"" the shape does not express; compatibility is not proven',
       ],
       notes: [],
     },
   ],
   [
-    'объект против объединения по метке',
+    'object against a union by tag',
     {
       kind: 'object',
       fields: {
@@ -1003,13 +1011,13 @@ const CASES: ReadonlyArray<readonly [string, Shape, Shape, Options, Expected]> =
     },
     {},
     {
-      violations: ['type-changed v — «v»: писатель шлёт строка, читатель ждёт число'],
+      violations: ['type-changed v — "v": the writer sends string, the reader expects number'],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'объект против объединения: неизвестная метка',
+    'object against a union: unknown tag',
     {
       kind: 'object',
       fields: { t: { optional: false, shape: { kind: 'enum', values: ['c'] } } },
@@ -1031,10 +1039,14 @@ const CASES: ReadonlyArray<readonly [string, Shape, Shape, Options, Expected]> =
       ],
     },
     {},
-    { violations: ['wire-value-unknown t — «t»: читатель не знает варианта «c»'], unproven: [], notes: [] },
+    {
+      violations: ['wire-value-unknown t — "t": the reader does not know the variant "c"'],
+      unproven: [],
+      notes: [],
+    },
   ],
   [
-    'объект против объединения: сочетание меток',
+    'object against a union: tag combination',
     {
       kind: 'object',
       fields: {
@@ -1067,14 +1079,14 @@ const CASES: ReadonlyArray<readonly [string, Shape, Shape, Options, Expected]> =
     {},
     {
       violations: [
-        'union-option-unmatched  — корень: сочетание меток p=«1», t=«b» не совпадает ни с одним вариантом читателя, хотя каждую строку он знает',
+        'union-option-unmatched  — root: the tag combination p="1", t="b" matches no reader variant, although it knows every string',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'объект против объединения без меток',
+    'object against a union without tags',
     { kind: 'object', fields: { a: { optional: false, shape: { kind: 'string' } } }, unknownKeys: 'strip' },
     {
       kind: 'union',
@@ -1094,14 +1106,14 @@ const CASES: ReadonlyArray<readonly [string, Shape, Shape, Options, Expected]> =
     {},
     {
       violations: [
-        'union-option-unmatched  — корень: метки (их нет) не различают 2 вариантов читателя, а форму писателя целиком не принимает ни один; ближе всех вариант с нарушениями: «a»: писатель шлёт строка, читатель ждёт число',
+        'union-option-unmatched  — root: tags (none) do not distinguish 2 reader variants, and none accepts the whole writer shape; the closest is the variant with violations: "a": the writer sends string, the reader expects number',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'объект против объединения без меток — принят вторым',
+    'object against a union without tags: accepted by the second one',
     { kind: 'object', fields: { a: { optional: false, shape: { kind: 'string' } } }, unknownKeys: 'strip' },
     {
       kind: 'union',
@@ -1122,7 +1134,7 @@ const CASES: ReadonlyArray<readonly [string, Shape, Shape, Options, Expected]> =
     { violations: [], unproven: [], notes: [] },
   ],
   [
-    'объект против объединения с keep-вариантом и словарём',
+    'object against a union with a keep variant and a record',
     { kind: 'object', fields: { a: { optional: false, shape: { kind: 'number' } } }, unknownKeys: 'strip' },
     {
       kind: 'union',
@@ -1139,7 +1151,7 @@ const CASES: ReadonlyArray<readonly [string, Shape, Shape, Options, Expected]> =
     { violations: [], unproven: [], notes: [] },
   ],
   [
-    'объект против объединения со словарём, метка не подходит',
+    'object against a union with a record, the tag does not match',
     {
       kind: 'object',
       fields: { t: { optional: false, shape: { kind: 'enum', values: ['x'] } } },
@@ -1165,33 +1177,33 @@ const CASES: ReadonlyArray<readonly [string, Shape, Shape, Options, Expected]> =
     { violations: [], unproven: [], notes: [] },
   ],
   [
-    'число против объединения: ближайший того же вида',
+    'number against a union: the closest of the same kind',
     { kind: 'number' },
     { kind: 'union', options: [{ kind: 'number', minimum: 1 }, { kind: 'string' }] },
     {},
     {
       violations: [
-        'constraint-narrowed  — корень: читатель строже писателя — нижняя граница ≥ 1, у писателя без границы',
+        'constraint-narrowed  — root: the reader is stricter than the writer: lower bound ≥ 1, the writer has no bound',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'число против объединения другого вида',
+    'number against a union of another kind',
     { kind: 'number' },
     { kind: 'union', options: [{ kind: 'string' }, { kind: 'boolean' }] },
     {},
     {
       violations: [
-        'union-option-unmatched  — корень: писатель шлёт число, ни один вариант читателя (булево | строка) это не принимает',
+        'union-option-unmatched  — root: the writer sends number, no reader variant (boolean | string) accepts it',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'число против объединения: непрозрачный вариант',
+    'number against a union: an opaque variant',
     { kind: 'number' },
     {
       kind: 'union',
@@ -1204,62 +1216,62 @@ const CASES: ReadonlyArray<readonly [string, Shape, Shape, Options, Expected]> =
     { violations: [], unproven: [], notes: [] },
   ],
   [
-    'непрозрачный читатель: укладывается в lower',
+    'opaque reader: fits into lower',
     { kind: 'number', minimum: 6 },
     { kind: 'opaque', reason: 'coerce', upper: { kind: 'unknown' }, lower: { kind: 'number', minimum: 5 } },
     {},
     { violations: [], unproven: [], notes: [] },
   ],
   [
-    'непрозрачный читатель: не укладывается',
+    'opaque reader: does not fit',
     { kind: 'string' },
     { kind: 'opaque', reason: 'coerce', upper: { kind: 'unknown' }, lower: { kind: 'number' } },
     {},
     {
       violations: [],
       unproven: [
-        'not-proven  — корень: читатель — что угодно (coerce): что он примет из «строка», форма не выражает (наверняка — число); совместимость не доказана',
+        'not-proven  — root: the reader is anything (coerce): what it will accept of "string" the shape does not express (surely: number); compatibility is not proven',
       ],
       notes: [],
     },
   ],
   [
-    'непрозрачный читатель: вне upper',
+    'opaque reader: outside upper',
     { kind: 'number' },
     { kind: 'opaque', reason: 'transform', upper: { kind: 'string' } },
     {},
     {
-      violations: ['type-changed  — корень: писатель шлёт число, читатель ждёт строка'],
+      violations: ['type-changed  — root: the writer sends number, the reader expects string'],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'непрозрачный писатель',
+    'opaque writer',
     { kind: 'opaque', reason: 'transform', upper: { kind: 'string' } },
     { kind: 'number' },
     {},
     {
-      violations: ['type-changed  — корень: писатель шлёт строка, читатель ждёт число'],
+      violations: ['type-changed  — root: the writer sends string, the reader expects number'],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'одинаковый непрозрачный — без sameSource',
+    'the same opaque node, without sameSource',
     { kind: 'opaque', reason: 'transform', upper: { kind: 'string' } },
     { kind: 'opaque', reason: 'transform', upper: { kind: 'string' } },
     {},
     {
       violations: [],
       unproven: [
-        'not-proven  — корень: читатель — строка (transform): что он примет из «строка», форма не выражает; совместимость не доказана',
+        'not-proven  — root: the reader is string (transform): what it will accept of "string" the shape does not express; compatibility is not proven',
       ],
       notes: [],
     },
   ],
   [
-    'aligned: лишнее поле писателя',
+    'aligned: an extra writer field',
     {
       kind: 'object',
       fields: {
@@ -1272,14 +1284,14 @@ const CASES: ReadonlyArray<readonly [string, Shape, Shape, Options, Expected]> =
     { mode: 'aligned' },
     {
       violations: [
-        'field-unread b — «b»: писатель кладёт поле, которого читатель не знает, — оно будет молча выброшено',
+        'field-unread b — "b": the writer puts a field that the reader does not know; it will be silently dropped',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'aligned: необязательное поле читателя',
+    'aligned: an optional reader field',
     { kind: 'object', fields: { a: { optional: false, shape: { kind: 'string' } } }, unknownKeys: 'strip' },
     {
       kind: 'object',
@@ -1291,51 +1303,53 @@ const CASES: ReadonlyArray<readonly [string, Shape, Shape, Options, Expected]> =
     },
     { mode: 'aligned' },
     {
-      violations: ['field-unsent b — «b»: читатель читает необязательное поле, а писатель его не кладёт'],
-      unproven: [],
-      notes: [],
-    },
-  ],
-  [
-    'aligned: открытый писатель против strip',
-    { kind: 'object', fields: {}, unknownKeys: 'keep', rest: { kind: 'unknown' } },
-    { kind: 'object', fields: {}, unknownKeys: 'strip' },
-    { mode: 'aligned' },
-    {
-      violations: ['field-unread {*} — корень: произвольные поля писателя читатель молча выбрасывает'],
-      unproven: [],
-      notes: [],
-    },
-  ],
-  [
-    'kept: против строгого',
-    { kind: 'object', fields: { a: { optional: false, shape: { kind: 'string' } } }, unknownKeys: 'strip' },
-    { kind: 'object', fields: { a: { optional: false, shape: { kind: 'string' } } }, unknownKeys: 'reject' },
-    { writerExtraFields: 'kept' },
-    {
       violations: [
-        "open-to-strict {*} — корень: писатель пересылает поля вне формы (unknownFields: 'keep'), строгий читатель отвергнет сообщение с ними",
+        'field-unsent b — "b": the reader reads an optional field, but the writer does not put it',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'refused: против строгого — двойник без находки',
+    'aligned: open writer against strip',
+    { kind: 'object', fields: {}, unknownKeys: 'keep', rest: { kind: 'unknown' } },
+    { kind: 'object', fields: {}, unknownKeys: 'strip' },
+    { mode: 'aligned' },
+    {
+      violations: ["field-unread {*} — root: the reader silently drops the writer's arbitrary fields"],
+      unproven: [],
+      notes: [],
+    },
+  ],
+  [
+    'kept: against strict',
+    { kind: 'object', fields: { a: { optional: false, shape: { kind: 'string' } } }, unknownKeys: 'strip' },
+    { kind: 'object', fields: { a: { optional: false, shape: { kind: 'string' } } }, unknownKeys: 'reject' },
+    { writerExtraFields: 'kept' },
+    {
+      violations: [
+        "open-to-strict {*} — root: the writer forwards fields outside the shape (unknownFields: 'keep'), a strict reader will reject a message with them",
+      ],
+      unproven: [],
+      notes: [],
+    },
+  ],
+  [
+    'refused: against strict, the twin without a finding',
     { kind: 'object', fields: { a: { optional: false, shape: { kind: 'string' } } }, unknownKeys: 'strip' },
     { kind: 'object', fields: { a: { optional: false, shape: { kind: 'string' } } }, unknownKeys: 'reject' },
     { writerExtraFields: 'refused' },
     { violations: [], unproven: [], notes: [] },
   ],
   [
-    'kept: против strip',
+    'kept: against strip',
     { kind: 'object', fields: { a: { optional: false, shape: { kind: 'string' } } }, unknownKeys: 'strip' },
     { kind: 'object', fields: { a: { optional: false, shape: { kind: 'string' } } }, unknownKeys: 'strip' },
     { writerExtraFields: 'kept' },
     { violations: [], unproven: [], notes: [] },
   ],
   [
-    'kept: против keep с типом',
+    'kept: against keep with a type',
     { kind: 'object', fields: { a: { optional: false, shape: { kind: 'string' } } }, unknownKeys: 'strip' },
     {
       kind: 'object',
@@ -1347,33 +1361,33 @@ const CASES: ReadonlyArray<readonly [string, Shape, Shape, Options, Expected]> =
     {
       violations: [],
       unproven: [
-        "not-proven {*} — корень: писатель пересылает поля вне формы (unknownFields: 'keep'), а читатель проверяет лишние поля как число",
+        "not-proven {*} — root: the writer forwards fields outside the shape (unknownFields: 'keep'), but the reader checks extra fields as number",
       ],
       notes: [],
     },
   ],
   [
-    'unchecked: против строгого',
+    'unchecked: against strict',
     { kind: 'object', fields: { a: { optional: false, shape: { kind: 'string' } } }, unknownKeys: 'strip' },
     { kind: 'object', fields: { a: { optional: false, shape: { kind: 'string' } } }, unknownKeys: 'reject' },
     { writerExtraFields: 'unchecked' },
     {
       violations: [
-        'open-to-strict {*} — корень: писатель — тип TypeScript: поля вне формы ничто не отвергает, строгий читатель отвергнет сообщение с ними',
+        'open-to-strict {*} — root: the writer is a TypeScript type: nothing rejects fields outside the shape, a strict reader will reject a message with them',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'unchecked: против strip',
+    'unchecked: against strip',
     { kind: 'object', fields: { a: { optional: false, shape: { kind: 'string' } } }, unknownKeys: 'strip' },
     { kind: 'object', fields: { a: { optional: false, shape: { kind: 'string' } } }, unknownKeys: 'strip' },
     { writerExtraFields: 'unchecked' },
     { violations: [], unproven: [], notes: [] },
   ],
   [
-    'unchecked: объявленно открытый писатель — политика не добавляет находок',
+    'unchecked: a declared open writer: the policy adds no findings',
     {
       kind: 'object',
       fields: { a: { optional: false, shape: { kind: 'string' } } },
@@ -1390,14 +1404,14 @@ const CASES: ReadonlyArray<readonly [string, Shape, Shape, Options, Expected]> =
     { violations: [], unproven: [], notes: [] },
   ],
   [
-    'unchecked: строгий писатель — лишнего не шлёт',
+    'unchecked: a strict writer sends nothing extra',
     { kind: 'object', fields: { a: { optional: false, shape: { kind: 'string' } } }, unknownKeys: 'reject' },
     { kind: 'object', fields: { a: { optional: false, shape: { kind: 'string' } } }, unknownKeys: 'reject' },
     { writerExtraFields: 'unchecked' },
     { violations: [], unproven: [], notes: [] },
   ],
   [
-    'unchecked: против keep с типом',
+    'unchecked: against keep with a type',
     { kind: 'object', fields: { a: { optional: false, shape: { kind: 'string' } } }, unknownKeys: 'strip' },
     {
       kind: 'object',
@@ -1409,13 +1423,13 @@ const CASES: ReadonlyArray<readonly [string, Shape, Shape, Options, Expected]> =
     {
       violations: [],
       unproven: [
-        'not-proven {*} — корень: писатель — тип TypeScript: поля вне формы ничто не отвергает, а читатель проверяет лишние поля как число',
+        'not-proven {*} — root: the writer is a TypeScript type: nothing rejects fields outside the shape, but the reader checks extra fields as number',
       ],
       notes: [],
     },
   ],
   [
-    'unchecked: против keep без типа',
+    'unchecked: against keep without a type',
     { kind: 'object', fields: { a: { optional: false, shape: { kind: 'string' } } }, unknownKeys: 'strip' },
     {
       kind: 'object',
@@ -1427,7 +1441,7 @@ const CASES: ReadonlyArray<readonly [string, Shape, Shape, Options, Expected]> =
     { violations: [], unproven: [], notes: [] },
   ],
   [
-    'unchecked: против необязательного поля',
+    'unchecked: against an optional field',
     { kind: 'object', fields: { a: { optional: false, shape: { kind: 'string' } } }, unknownKeys: 'strip' },
     {
       kind: 'object',
@@ -1441,26 +1455,26 @@ const CASES: ReadonlyArray<readonly [string, Shape, Shape, Options, Expected]> =
     {
       violations: [],
       unproven: [
-        'not-proven b — «b»: писатель — тип TypeScript: поля вне формы ничто не отвергает — поле с этим именем может прийти с любым значением, читатель ждёт число',
+        'not-proven b — "b": the writer is a TypeScript type: nothing rejects fields outside the shape: a field with this name may come with any value, the reader expects number',
       ],
-      notes: ['field-unsent b — «b»: читатель читает необязательное поле, а писатель его не кладёт'],
+      notes: ['field-unsent b — "b": the reader reads an optional field, but the writer does not put it'],
     },
   ],
   [
-    'kept: против словаря',
+    'kept: against record',
     { kind: 'object', fields: { a: { optional: false, shape: { kind: 'number' } } }, unknownKeys: 'strip' },
     { kind: 'record', key: { kind: 'string' }, value: { kind: 'number' } },
     { writerExtraFields: 'kept' },
     {
       violations: [],
       unproven: [
-        "not-proven {*} — корень: писатель пересылает поля вне формы (unknownFields: 'keep'), а читатель-словарь проверит каждое",
+        "not-proven {*} — root: the writer forwards fields outside the shape (unknownFields: 'keep'), and the record reader will check each one",
       ],
       notes: [],
     },
   ],
   [
-    'sameSource: одинаковый непрозрачный',
+    'sameSource: the same opaque node',
     { kind: 'opaque', reason: 'transform', upper: { kind: 'string' } },
     { kind: 'opaque', reason: 'transform', upper: { kind: 'string' } },
     { sameSource: true },
@@ -1468,39 +1482,39 @@ const CASES: ReadonlyArray<readonly [string, Shape, Shape, Options, Expected]> =
       violations: [],
       unproven: [],
       notes: [
-        'not-proven  — корень: строка (transform) — в обеих версиях одинаково; изменение самой функции снимок не видит',
+        'not-proven  — root: string (transform) is the same in both versions; the snapshot does not see a change of the function itself',
       ],
     },
   ],
   [
-    'sameSource: разный непрозрачный',
+    'sameSource: a different opaque node',
     { kind: 'opaque', reason: 'refine', upper: { kind: 'string', maxLength: 3 } },
     { kind: 'opaque', reason: 'refine', upper: { kind: 'string' } },
     { sameSource: true },
     {
       violations: [],
       unproven: [
-        'not-proven  — корень: читатель — строка (refine): что он примет из «строка», форма не выражает; совместимость не доказана',
+        'not-proven  — root: the reader is string (refine): what it will accept of "string" the shape does not express; compatibility is not proven',
       ],
       notes: [],
     },
   ],
   [
-    'sameSource: непрозрачный, отличается только текст причины — тот же узел',
-    { kind: 'opaque', reason: 'кодек (stringbool)', upper: { kind: 'string' } },
-    { kind: 'opaque', reason: 'stringbool: кодек', upper: { kind: 'string' } },
+    'sameSource: an opaque node that differs only in the reason text is the same node',
+    { kind: 'opaque', reason: 'codec (stringbool)', upper: { kind: 'string' } },
+    { kind: 'opaque', reason: 'stringbool: codec', upper: { kind: 'string' } },
     { sameSource: true },
     {
       violations: [],
       unproven: [],
       notes: [
-        'not-proven  — корень: строка (stringbool: кодек) — в обеих версиях одинаково; изменение самой функции снимок не видит',
+        'not-proven  — root: string (stringbool: codec) is the same in both versions; the snapshot does not see a change of the function itself',
       ],
     },
   ],
 ];
 
-describe('compareShapes: точные находки', () => {
+describe('compareShapes: exact findings', () => {
   it.each(CASES)('%s', (_name, writer, reader, options, expected) => {
     const result = compareShapes(writer, reader, { contract: 'c', mode: 'compatible', ...options });
     const line = (finding: { code: string; path: string; message: string }): string =>

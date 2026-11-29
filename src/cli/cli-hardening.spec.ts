@@ -23,8 +23,8 @@ import { gitFixture } from '../testing/git-fixture';
 import { runCli } from './run-cli';
 
 /**
- * CLI и источники на входе из конфигурации CI: опечатка в выборке, повтор
- * флага, ревизия и путь, начинающиеся с дефиса.
+ * The CLI and the sources on input from the CI configuration: a typo in the selection, a repeated
+ * flag, a revision and a path starting with a hyphen.
  */
 const root = mkdtempSync(join(tmpdir(), 'contracts-cli-hardening-'));
 const repo = join(root, 'repo');
@@ -69,20 +69,20 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-describe('CLI: выборка и флаги', () => {
-  it('контроль: без --only несовместимость видна (код 1)', () => {
+describe('CLI: selection and flags', () => {
+  it('control: without --only the incompatibility is visible (code 1)', () => {
     expect(cli('check', '--mine', 'w.json', '--peer', 'r.json').code).toBe(1);
   });
 
-  it('--only с опечаткой — НЕ ПРОВЕРЕНО, а не «совместимо»', () => {
+  it('--only with a typo is NOT CHECKED, not "compatible"', () => {
     expect(cli('check', '--mine', 'w.json', '--peer', 'r.json', '--only', 'scan-taks').code).toBe(2);
   });
 
-  it('--only из одних запятых — НЕ ПРОВЕРЕНО', () => {
+  it('--only of commas only is NOT CHECKED', () => {
     expect(cli('check', '--mine', 'w.json', '--peer', 'r.json', '--only', ',').code).toBe(2);
   });
 
-  it('повтор флага — отказ, а не «последний победил»', () => {
+  it('a repeated flag is a rejection, not "the last one wins"', () => {
     const outcome = cli(
       'check',
       '--mine',
@@ -99,8 +99,8 @@ describe('CLI: выборка и флаги', () => {
   });
 });
 
-describe('git: аргументы с ведущим дефисом', () => {
-  it('ревизия — отказ, файла по --output нет', () => {
+describe('git: arguments with a leading hyphen', () => {
+  it('a revision is a rejection, there is no file from --output', () => {
     const marker = join(root, 'written-by-ref');
     const outcome = cli(
       'check',
@@ -113,36 +113,36 @@ describe('git: аргументы с ведущим дефисом', () => {
     expect(readdirSync(root).filter((name) => name.startsWith('written-by-ref'))).toEqual([]);
   });
 
-  it('адрес удалённого репозитория — отказ до вызова git', () => {
+  it('a remote repository URL is a rejection before the git call', () => {
     expect(() =>
       loadPeerSnapshot({ kind: 'clone', url: '--depth=1', ref: 'HEAD', path: 'contracts.snapshot.json' }),
-    ).toThrow('начинается с «-»');
+    ).toThrow('starts with "-"');
   });
 
-  it('путь — отказ', () => {
+  it('a path is a rejection', () => {
     expect(() => loadPeerSnapshot({ kind: 'git', repo, ref: 'HEAD', path: '-x' })).toThrow(
       PeerSnapshotUnavailableError,
     );
   });
 
-  it('exportTree: ревизия — отказ, архива нет', () => {
+  it('exportTree: a revision is a rejection, there is no archive', () => {
     const archive = join(root, 'archive-by-ref.tar');
     expect(() => exportTree(repo, `--output=${archive}`)).toThrow(PeerSnapshotUnavailableError);
     expect(existsSync(archive)).toBe(false);
   });
 
-  it('контроль: обычная ревизия читается', () => {
+  it('control: an ordinary revision is read', () => {
     const document = loadPeerSnapshot({ kind: 'git', repo, ref: 'HEAD', path: 'contracts.snapshot.json' });
     expect(Object.keys(document.contracts)).toEqual(['scan-task']);
   });
 });
 
 /**
- * Второй рубеж отдельно от первого: позиционные аргументы git отделены
- * `--end-of-options` (заглушка git на PATH записывает свои аргументы). Без
- * этой проверки снятие `--end-of-options` маскировал бы отказ по ведущему «-».
+ * The second line of defence separately from the first: git positional arguments are separated by
+ * `--end-of-options` (a git stub on PATH records its arguments). Without
+ * this check removing `--end-of-options` would be masked by the rejection on the leading "-".
  */
-describe('git: позиционные аргументы после --end-of-options', () => {
+describe('git: positional arguments after --end-of-options', () => {
   const unix = process.platform === 'win32' ? it.skip : it;
   const stub = join(root, 'stub-bin');
   const log = join(root, 'git-args.log');
@@ -153,7 +153,7 @@ describe('git: позиционные аргументы после --end-of-opt
     try {
       call();
     } catch {
-      // Заглушка отвечает отказом: важны аргументы, с которыми её вызвали.
+      // The stub answers with a rejection: what matters are the arguments it was called with.
     } finally {
       process.env.PATH = saved;
     }
@@ -171,21 +171,21 @@ describe('git: позиционные аргументы после --end-of-opt
     chmodSync(join(stub, 'git'), 0o755);
   });
 
-  unix('show [на Windows пропущено: заглушка git — shell-скрипт]', () => {
+  unix('show [skipped on Windows: the git stub is a shell script]', () => {
     const args = run(() =>
       loadPeerSnapshot({ kind: 'git', repo, ref: 'HEAD', path: 'contracts.snapshot.json' }),
     );
     expect(positional(args)).toBe('HEAD:contracts.snapshot.json');
   });
 
-  unix('fetch [на Windows пропущено: заглушка git — shell-скрипт]', () => {
+  unix('fetch [skipped on Windows: the git stub is a shell script]', () => {
     const args = run(() =>
       loadPeerSnapshot({ kind: 'clone', url: 'https://example.invalid/r.git', ref: 'main', path: 'c.json' }),
     );
     expect([positional(args), args.includes('fetch')]).toEqual(['https://example.invalid/r.git', true]);
   });
 
-  unix('archive [на Windows пропущено: заглушка git — shell-скрипт]', () => {
+  unix('archive [skipped on Windows: the git stub is a shell script]', () => {
     const args = run(() => exportTree(repo, 'HEAD'));
     expect([positional(args), args.includes('archive')]).toEqual(['HEAD', true]);
   });

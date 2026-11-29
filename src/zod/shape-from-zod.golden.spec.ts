@@ -4,20 +4,20 @@ import type { Shape } from '../types/shape.type';
 import { shapeFromZod } from './shape-from-zod';
 
 /**
- * «Золотая» таблица: точный итог (код, путь, ТЕКСТ) на каждый случай. Ожидания записаны
- * генератором с собранного пакета и прочитаны глазами; изменение поведения или текста находки
- * обязано менять эту таблицу осознанно.
+ * A "golden" table: the exact outcome (code, path, TEXT) for every case. The expectations were written
+ * by a generator from the built package and read by eye; a change of behaviour or of a finding text
+ * must change this table deliberately.
  */
 
 const CASES: ReadonlyArray<readonly [string, () => z.ZodType, Shape]> = [
   [
-    'строка: длины складываются',
+    'string: lengths add up',
     () => z.string().min(1).min(3).max(9).max(5).length(4),
-    // zod 4.6+ считает длину кодовыми точками — это часть формы.
+    // zod 4.6+ counts length in code points: this is part of the shape.
     { kind: 'string', minLength: 4, maxLength: 4, codePoints: true },
   ],
   [
-    'строка: форматы и шаблоны',
+    'string: formats and patterns',
     () => z.string().regex(/a/gi).startsWith('p').endsWith('s').includes('m', { position: 2 }).lowercase(),
     {
       kind: 'string',
@@ -31,53 +31,53 @@ const CASES: ReadonlyArray<readonly [string, () => z.ZodType, Shape]> = [
     },
   ],
   [
-    'строка: overwrite без проверок после — приём прежний, выход нормализован',
+    'string: overwrite without checks after it: acceptance unchanged, the output is normalized',
     () => z.string().min(2).trim(),
     {
       kind: 'opaque',
       reason: 'trim',
       exact: true,
-      semantics: 'после ["trim"]',
+      semantics: 'after ["trim"]',
       upper: { kind: 'string', minLength: 2, codePoints: true },
     },
   ],
   [
-    'строка: длина после trim — точный шаблон на вход',
+    'string: length after trim is an exact input pattern',
     () => z.string().trim().min(2),
     {
       kind: 'opaque',
       reason: 'trim',
       exact: true,
-      semantics: 'после ["trim","{\\"codePoints\\":true,\\"kind\\":\\"string\\",\\"minLength\\":2}"]',
+      semantics: 'after ["trim","{\\"codePoints\\":true,\\"kind\\":\\"string\\",\\"minLength\\":2}"]',
       upper: { kind: 'string', patterns: ['/^\\s*\\S[\\s\\S]{0,}\\S\\s*$/u'] },
     },
   ],
   [
-    'строка: проверка после своей overwrite — не на вход',
+    'string: a check after a custom overwrite is not on the input',
     () =>
       z
         .string()
         .overwrite((value) => value)
         .min(2),
-    { kind: 'opaque', reason: 'проверка после overwrite', upper: { kind: 'string' } },
+    { kind: 'opaque', reason: 'check after overwrite', upper: { kind: 'string' } },
   ],
   [
-    'строка: refine',
+    'string: refine',
     () => z.string().refine((value) => value.length > 0),
     { kind: 'opaque', reason: 'refine', upper: { kind: 'string' } },
   ],
   [
-    'число: границы',
+    'number: bounds',
     () => z.number().gt(1).gte(2).lt(9).lte(8).multipleOf(2).multipleOf(4),
     { kind: 'number', minimum: 2, maximum: 8, multipleOf: 4 },
   ],
   [
-    'число: несовместимые кратности',
+    'number: incompatible multiples',
     () => z.number().multipleOf(2).multipleOf(3),
-    { kind: 'opaque', reason: 'несколько multipleOf', upper: { kind: 'number', multipleOf: 2 } },
+    { kind: 'opaque', reason: 'several multipleOf', upper: { kind: 'number', multipleOf: 2 } },
   ],
   [
-    'число: int32, uint32, float64, safeint',
+    'number: int32, uint32, float64, safeint',
     () => z.object({ a: z.int32(), b: z.uint32(), c: z.float64(), d: z.int() }),
     {
       kind: 'object',
@@ -97,26 +97,26 @@ const CASES: ReadonlyArray<readonly [string, () => z.ZodType, Shape]> = [
     },
   ],
   [
-    'число: проверка после overwrite',
+    'number: check after overwrite',
     () =>
       z
         .number()
         .overwrite((value) => value)
         .min(1),
-    { kind: 'opaque', reason: 'проверка после overwrite', upper: { kind: 'number' } },
+    { kind: 'opaque', reason: 'check after overwrite', upper: { kind: 'number' } },
   ],
   [
-    'число: refine',
+    'number: refine',
     () => z.number().refine((value) => value > 0),
     { kind: 'opaque', reason: 'refine', upper: { kind: 'number' } },
   ],
   [
-    'массив: длины',
+    'array: lengths',
     () => z.array(z.string()).min(1).max(5).length(3),
     { kind: 'array', element: { kind: 'string' }, minItems: 3, maxItems: 3 },
   ],
   [
-    'массив: refine и overwrite',
+    'array: refine and overwrite',
     () =>
       z
         .array(z.string())
@@ -125,7 +125,7 @@ const CASES: ReadonlyArray<readonly [string, () => z.ZodType, Shape]> = [
         .min(1),
     {
       kind: 'opaque',
-      reason: 'проверка после overwrite; refine',
+      reason: 'check after overwrite; refine',
       upper: { kind: 'array', element: { kind: 'string' } },
     },
   ],
@@ -145,7 +145,7 @@ const CASES: ReadonlyArray<readonly [string, () => z.ZodType, Shape]> = [
     {
       kind: 'object',
       fields: {
-        // zod 4.4+: any обязателен, но явное undefined принимает — писатель вправе его положить.
+        // zod 4.4+: any is required but accepts an explicit undefined: the writer may put it.
         a: { optional: false, undefinedAccepted: true, shape: { kind: 'unknown' } },
         b: { optional: false, shape: { kind: 'boolean' } },
         d: { optional: false, shape: { kind: 'date' } },
@@ -159,7 +159,7 @@ const CASES: ReadonlyArray<readonly [string, () => z.ZodType, Shape]> = [
     },
   ],
   [
-    'литералы',
+    'literals',
     () => z.literal(['a', 1, true, null]),
     {
       kind: 'union',
@@ -171,14 +171,14 @@ const CASES: ReadonlyArray<readonly [string, () => z.ZodType, Shape]> = [
       ],
     },
   ],
-  ['nativeEnum строковый', () => z.enum({ A: 'a', B: 'b' }), { kind: 'enum', values: ['a', 'b'] }],
+  ['string nativeEnum', () => z.enum({ A: 'a', B: 'b' }), { kind: 'enum', values: ['a', 'b'] }],
   [
-    'шаблонный литерал',
+    'template literal',
     () => z.templateLiteral(['id-', z.number()]),
     { kind: 'template', pattern: '^id--?\\d+(?:\\.\\d+)?$' },
   ],
   [
-    'объект: catchall и strict',
+    'object: catchall and strict',
     () => z.object({ a: z.object({}).catchall(z.number()), b: z.strictObject({}), c: z.looseObject({}) }),
     {
       kind: 'object',
@@ -197,7 +197,7 @@ const CASES: ReadonlyArray<readonly [string, () => z.ZodType, Shape]> = [
     },
   ],
   [
-    'словарь и partialRecord',
+    'record and partialRecord',
     () =>
       z.object({
         r: z.record(z.string(), z.number()),
@@ -233,7 +233,7 @@ const CASES: ReadonlyArray<readonly [string, () => z.ZodType, Shape]> = [
     },
   ],
   [
-    'кортеж с хвостом',
+    'tuple with a rest',
     () => z.tuple([z.string(), z.number().optional()], z.boolean()),
     {
       kind: 'tuple',
@@ -242,7 +242,7 @@ const CASES: ReadonlyArray<readonly [string, () => z.ZodType, Shape]> = [
     },
   ],
   [
-    'объединение и xor',
+    'union and xor',
     () =>
       z.object({
         u: z.union([z.string(), z.number()]),
@@ -258,7 +258,7 @@ const CASES: ReadonlyArray<readonly [string, () => z.ZodType, Shape]> = [
           optional: false,
           shape: {
             kind: 'opaque',
-            reason: 'xor: варианты пересекаются',
+            reason: 'xor: the variants overlap',
             upper: { kind: 'union', options: [{ kind: 'string', minLength: 1 }, { kind: 'string' }] },
           },
         },
@@ -267,7 +267,7 @@ const CASES: ReadonlyArray<readonly [string, () => z.ZodType, Shape]> = [
     },
   ],
   [
-    'пересечение строгих полей',
+    'intersection of strict fields',
     () => z.intersection(z.object({ a: z.string() }), z.object({ a: z.string(), b: z.number().optional() })),
     {
       kind: 'object',
@@ -279,7 +279,7 @@ const CASES: ReadonlyArray<readonly [string, () => z.ZodType, Shape]> = [
     },
   ],
   [
-    'пересечение keep и strip',
+    'intersection of keep and strip',
     () => z.intersection(z.looseObject({ a: z.string() }), z.object({ b: z.number() })),
     {
       kind: 'object',
@@ -292,7 +292,7 @@ const CASES: ReadonlyArray<readonly [string, () => z.ZodType, Shape]> = [
     },
   ],
   [
-    'пересечение одинаковых catchall',
+    'intersection of identical catchalls',
     () => z.intersection(z.object({}).catchall(z.number()), z.object({}).catchall(z.number())),
     { kind: 'object', fields: {}, unknownKeys: 'keep', rest: { kind: 'number' } },
   ],
@@ -346,7 +346,7 @@ const CASES: ReadonlyArray<readonly [string, () => z.ZodType, Shape]> = [
           optional: true,
           shape: {
             kind: 'opaque',
-            reason: 'catch: значение вне схемы молча заменяется запасным',
+            reason: 'catch: a value outside the schema is silently replaced by the fallback',
             upper: { kind: 'unknown' },
             lower: { kind: 'number' },
           },
@@ -365,7 +365,7 @@ const CASES: ReadonlyArray<readonly [string, () => z.ZodType, Shape]> = [
           optional: false,
           shape: {
             kind: 'opaque',
-            reason: 'кодек (stringbool, codec): вход преобразуется перед выходной схемой',
+            reason: 'a codec (stringbool, codec): the input is transformed before the output schema',
             upper: { kind: 'string' },
           },
         },
@@ -448,7 +448,7 @@ const CASES: ReadonlyArray<readonly [string, () => z.ZodType, Shape]> = [
     },
   ],
   [
-    'refine объекта и объединения',
+    'object refine and union',
     () => z.object({ a: z.union([z.string(), z.number()]).refine(() => true) }).refine(() => true),
     {
       kind: 'opaque',
@@ -475,17 +475,17 @@ const CASES: ReadonlyArray<readonly [string, () => z.ZodType, Shape]> = [
     { kind: 'object', fields: { l: { optional: false, shape: { kind: 'string' } } }, unknownKeys: 'strip' },
   ],
   [
-    'формат с функцией',
+    'format with a function',
     () => z.stringFormat('even', (value) => value.length % 2 === 0),
     {
       kind: 'opaque',
-      reason: 'формат «even» проверяется функцией',
+      reason: 'format "even" is checked by a function',
       upper: { kind: 'string', formats: ['even'] },
     },
   ],
 ];
 
-describe('shapeFromZod: точные формы', () => {
+describe('shapeFromZod: exact shapes', () => {
   it.each(CASES)('%s', (_name, schema, expected) => {
     expect(shapeFromZod(schema(), 'c')).toEqual(expected);
   });

@@ -3,7 +3,7 @@
 [![npm](https://img.shields.io/npm/v/@hoshinotatsuya/contracts.svg)](https://www.npmjs.com/package/@hoshinotatsuya/contracts)
 [![CI](https://github.com/HoshinoTatsuya/contracts/actions/workflows/ci.yml/badge.svg)](https://github.com/HoshinoTatsuya/contracts/actions/workflows/ci.yml)
 
-[Русская версия](README.ru.md) · [Changelog](CHANGELOG.md)
+[Russian version](README.ru.md) · [Changelog](CHANGELOG.md)
 
 Executable contracts between two repositories that are **deployed independently** — queue payloads,
 Redis keys, RPC messages. Such a contract usually lives as two copies, one in the writer and one in the
@@ -498,7 +498,7 @@ contractsGate({
 
 `ContractsGateOptions`: `root` (repository root; `committed` and relative peer paths are resolved from
 it), `snapshot` (your side, built from code), `committed` (path of the committed snapshot), `minContracts`
-(lower bound, at least 1), optional `title` (default `'контракты'`), `formatter`, `previous`, `peers`
+(lower bound, at least 1), optional `title` (default `'contracts'`), `formatter`, `previous`, `peers`
 (`name`, `source`, `mode` = `'compatible'`, `known`, `only`), `runtime` and `minReasonLength` (30).
 
 Checks: the snapshot matches the committed one (`CONTRACTS_UPDATE=1` rewrites it through the formatter;
@@ -659,7 +659,7 @@ Limits:
 * union option order is not in the snapshot, so "which option zod picks first" is "not proven" in `aligned`;
 * the transport is JSON: structured clone, MessagePack or superjson are not modelled (`json-lossy` is a
   false alarm there — accept it as a known difference);
-* **messages are in Russian**: error texts, gate check names and CLI output are Russian; codes
+* **messages are in English**: error texts, gate check names and CLI output are English; codes
   (`FINDING_CODE`, exit codes, error classes) are stable and language-independent;
 * Windows: the formatter launch through `cmd.exe` is verified with a cmd.exe + MSVCRT model on POSIX, not
   on real Windows (no Windows runner in CI); TypeScript 7 virtual tsconfig paths on Windows are not verified;

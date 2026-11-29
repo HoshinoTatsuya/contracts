@@ -1,13 +1,13 @@
-/** Компилятор, которым снята форма: версия установленного пакета и вид его программного API. */
+/** The compiler that took the shape: the installed package version and the kind of its programmatic API. */
 export interface TypeScriptCompiler {
-  /** Версия пакета (поле `version` его входа). */
+  /** The package version (the `version` field of its entry). */
   readonly version: string;
   /**
-   * `classic` — JS API TypeScript 5.9/6.x в этом процессе; `native` —
-   * компилятор на Go (TypeScript 7) отдельным процессом через его
-   * синхронный API.
+   * `classic` is the TypeScript 5.9/6.x JS API in this process; `native` is
+   * the Go compiler (TypeScript 7) as a separate process through its
+   * synchronous API.
    */
   readonly api: 'classic' | 'native';
-  /** Каталог пакета, из которого загружен компилятор. */
+  /** The package directory the compiler was loaded from. */
   readonly directory: string;
 }

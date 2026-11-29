@@ -1,7 +1,7 @@
 /**
- * Снимок другой стороны не добыт: файла нет, ревизии нет, клон не удался,
- * формат чужой. Это ОТКАЗ проверки: «не смогли проверить» и «проверено» —
- * разные ответы, и пропуск здесь был бы зелёной галочкой за непроверенным.
+ * The other side's snapshot is not obtained: no file, no revision, the clone failed,
+ * a foreign format. This is a check REJECTION: "could not check" and "checked" are
+ * different answers, and a skip here would be a green tick for what was not checked.
  */
 export class PeerSnapshotUnavailableError extends Error {
   public override readonly name = 'PeerSnapshotUnavailableError';
@@ -10,6 +10,6 @@ export class PeerSnapshotUnavailableError extends Error {
     public readonly source: string,
     public readonly reason: string,
   ) {
-    super(`снимок другой стороны не добыт (${source}): ${reason}`);
+    super(`the other side's snapshot is not obtained (${source}): ${reason}`);
   }
 }

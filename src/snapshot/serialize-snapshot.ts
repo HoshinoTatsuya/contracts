@@ -2,8 +2,8 @@ import { stableJson } from '../shape/stable-json';
 import type { SnapshotDocument } from '../types/snapshot-document.type';
 
 /**
- * Текст снимка: ключи по алфавиту, отступ 2, перевод строки в конце.
- * Одинаковый контракт — побайтно одинаковый текст.
+ * The snapshot text: keys in alphabetical order, indentation 2, a line break at the end.
+ * The same contract gives byte-for-byte the same text.
  */
 export function serializeSnapshot(document: SnapshotDocument): string {
   return `${stableJson(document, 2)}\n`;

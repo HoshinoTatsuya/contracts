@@ -1,4 +1,4 @@
-// biome-ignore-all lint/suspicious/noTemplateCurlyInString: исходник фикстуры содержит шаблонные типы ${…}
+// biome-ignore-all lint/suspicious/noTemplateCurlyInString: the fixture source contains template types ${…}
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,9 +9,9 @@ import { shapeFromTypeScript } from './shape-from-type-script';
 import { COMPILERS } from './testing/compilers.fixture';
 
 /**
- * «Золотая» таблица: точный итог (код, путь, ТЕКСТ) на каждый случай. Ожидания записаны
- * генератором с собранного пакета и прочитаны глазами; изменение поведения или текста находки
- * обязано менять эту таблицу осознанно.
+ * A "golden" table: the exact outcome (code, path, TEXT) for every case. The expectations were written
+ * by a generator from the built package and read by eye; a change of behaviour or of a finding text
+ * must change this table deliberately.
  */
 const FILES: Readonly<Record<string, string>> = {
   'types.ts':
@@ -116,7 +116,7 @@ const CASES: ReadonlyArray<readonly [string, unknown]> = [
           optional: false,
           shape: {
             kind: 'template',
-            // Как проверяет TypeScript: непустая строка с конечным `+s` (`1e5`, `.5`, `0x1F`, пробелы).
+            // As TypeScript checks: a non-empty string with a finite `+s` (`1e5`, `.5`, `0x1F`, spaces).
             pattern:
               '^id-(?:\\s*(?:[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?|0[xX][0-9a-fA-F]+|0[oO][0-7]+|0[bB][01]+)\\s*|\\s+)$',
           },
@@ -167,14 +167,17 @@ const CASES: ReadonlyArray<readonly [string, unknown]> = [
     'Brand',
     { kind: 'object', fields: { id: { optional: false, shape: { kind: 'string' } } }, unknownKeys: 'strip' },
   ],
-  ['Fn', 'ContractDefinitionError: Fn (f): функция в контракте: на проводе её нет'],
-  ['WithMethod', 'ContractDefinitionError: WithMethod (m): метод в контракте: на проводе его нет'],
-  ['Two', 'ContractDefinitionError: Two: несколько индексных сигнатур'],
+  ['Fn', 'ContractDefinitionError: Fn (f): a function in a contract: it does not exist on the wire'],
+  [
+    'WithMethod',
+    'ContractDefinitionError: WithMethod (m): a method in a contract: it does not exist on the wire',
+  ],
+  ['Two', 'ContractDefinitionError: Two: several index signatures'],
   [
     'GenS',
     { kind: 'object', fields: { v: { optional: false, shape: { kind: 'string' } } }, unknownKeys: 'strip' },
   ],
-  ['Sym', 'ContractDefinitionError: Sym (s): тип symbol не имеет формы на проводе'],
+  ['Sym', 'ContractDefinitionError: Sym (s): type symbol has no wire shape'],
   [
     'BadTpl',
     {
@@ -188,7 +191,7 @@ const CASES: ReadonlyArray<readonly [string, unknown]> = [
     { kind: 'object', fields: { at: { optional: false, shape: { kind: 'date' } } }, unknownKeys: 'strip' },
   ],
   ['Color', { kind: 'enum', values: ['blue', 'red'] }],
-  ['Missing', 'ContractDefinitionError: Missing (<dir>/types.ts): объявление не найдено в файле'],
+  ['Missing', 'ContractDefinitionError: Missing (<dir>/types.ts): the declaration is not found in the file'],
 ];
 const dir = mkdtempSync(join(tmpdir(), 'contracts-ts-shape-golden-'));
 beforeAll(() => {
@@ -200,8 +203,8 @@ afterAll(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-// Одна таблица на все компиляторы: снимок на одних исходниках обязан совпасть у 5.9, 6.0 и 7.x.
-describe.each(COMPILERS)('shapeFromTypeScript: точные формы и отказы — %s (%s)', (compiler) => {
+// One table for all compilers: the snapshot on the same sources must match in 5.9, 6.0 and 7.x.
+describe.each(COMPILERS)('shapeFromTypeScript: exact shapes and rejections: %s (%s)', (compiler) => {
   let program: TypeScriptProgram;
   beforeAll(() => {
     program = createProgram([join(dir, 'types.ts')], { compiler });

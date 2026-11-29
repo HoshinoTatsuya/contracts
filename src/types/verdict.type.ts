@@ -1,11 +1,11 @@
 import type { Finding } from './finding.type';
 
 /**
- * Вердикт проверки. `ok` — нет ни нарушений, ни «не доказано». `unproven` —
- * совместимость, которую снимок не может ни доказать, ни опровергнуть
- * (`coerce`, `transform`, `refine` читателя…): красное, пока его не внесли в
- * известные расхождения с причиной. Замечания (`notes`) вердикт не портят:
- * это то, что дойдёт, но молча потеряется или не используется.
+ * The check verdict. `ok` means neither violations nor "not proven". `unproven` is
+ * compatibility that the snapshot can neither prove nor disprove
+ * (`coerce`, `transform`, `refine` of the reader…): red until it is added to the
+ * known divergences with a reason. Notes (`notes`) do not spoil the verdict:
+ * they are what will arrive but be silently lost or unused.
  */
 export interface Verdict {
   readonly ok: boolean;

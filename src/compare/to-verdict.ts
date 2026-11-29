@@ -2,7 +2,7 @@ import type { Finding } from '../types/finding.type';
 import type { Verdict } from '../types/verdict.type';
 import { sortFindings } from './sort-findings';
 
-/** Вердикт из находок: `ok` — нет ни нарушений, ни «не доказано». */
+/** A verdict from findings: `ok` means neither violations nor "not proven". */
 export function toVerdict(
   violations: readonly Finding[],
   unproven: readonly Finding[],

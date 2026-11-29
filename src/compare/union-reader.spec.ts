@@ -6,9 +6,9 @@ import { shapeFromZod } from '../zod/shape-from-zod';
 import { compareShapes } from './compare-shapes';
 
 /**
- * Читатель — объединение: выбор варианта по метке и разбор набора строк по
- * вариантам. Ожидание — ровно список `код путь`, а не «есть хоть одно»:
- * ложное нарушение так же неверно, как пропущенное.
+ * The reader is a union: choosing a variant by the tag and parsing a string set by
+ * variants. The expectation is exactly the list of `code path`, not "there is at least one":
+ * a false violation is as wrong as a missing one.
  */
 const MODES = ['compatible', 'aligned'] as const;
 
@@ -25,17 +25,17 @@ const run = (writer: Shape, reader: Shape, mode: 'compatible' | 'aligned' = 'com
 const verdict = (writer: z.ZodType, reader: z.ZodType, mode: 'compatible' | 'aligned' = 'compatible') =>
   run(shapeFromZod(writer), shapeFromZod(reader), mode);
 
-describe('объединение у читателя: метка — поле, РАЗЛИЧАЮЩЕЕ варианты', () => {
-  // Постоянное поле `protocol` стоит по алфавиту раньше метки `type`.
+describe('a reader union: the tag is a field that DISTINGUISHES the variants', () => {
+  // The constant field `protocol` comes alphabetically before the tag `type`.
   const variantA = z.strictObject({ protocol: z.literal('p1'), type: z.literal('a'), x: z.string() });
   const variantB = z.strictObject({ protocol: z.literal('p1'), type: z.literal('b'), y: z.number() });
   const MESSAGE = z.discriminatedUnion('type', [variantA, variantB]);
 
-  it.each(MODES)('форма против самой себя — без нарушений и замечаний (%s)', (mode) => {
+  it.each(MODES)('the shape against itself: no violations and no notes (%s)', (mode) => {
     expect(verdict(MESSAGE, MESSAGE, mode)).toEqual({ violations: [], notes: [], messages: [] });
   });
 
-  it('постоянное поле ПОСЛЕ метки по алфавиту — тоже без нарушений', () => {
+  it('a constant field AFTER the tag alphabetically: no violations either', () => {
     const shape = z.discriminatedUnion('kind', [
       z.strictObject({ kind: z.literal('a'), zone: z.literal('z1'), x: z.string() }),
       z.strictObject({ kind: z.literal('b'), zone: z.literal('z1'), y: z.number() }),
@@ -43,7 +43,7 @@ describe('объединение у читателя: метка — поле, �
     expect(verdict(shape, shape, 'aligned').violations).toEqual([]);
   });
 
-  it('новый вариант писателя — нарушение по метке, а не по постоянному полю', () => {
+  it('a new writer variant is a violation by the tag, not by the constant field', () => {
     const next = z.discriminatedUnion('type', [
       variantA,
       variantB,
@@ -51,10 +51,10 @@ describe('объединение у читателя: метка — поле, �
     ]);
     const outcome = verdict(next, MESSAGE);
     expect(outcome.violations).toEqual(['wire-value-unknown type']);
-    expect(outcome.messages).toEqual([expect.stringContaining('«c»')]);
+    expect(outcome.messages).toEqual([expect.stringContaining('"c"')]);
   });
 
-  it('поле внутри варианта сменило тип — путь внутри ЭТОГО варианта', () => {
+  it('a field inside a variant changed type: the path is inside THAT variant', () => {
     const next = z.discriminatedUnion('type', [
       variantA,
       z.strictObject({ protocol: z.literal('p1'), type: z.literal('b'), y: z.string() }),
@@ -62,7 +62,7 @@ describe('объединение у читателя: метка — поле, �
     expect(verdict(next, MESSAGE).violations).toEqual(['type-changed y']);
   });
 
-  it('постоянное поле разошлось у писателя — нарушение по нему', () => {
+  it('a constant field diverged on the writer: a violation by it', () => {
     const next = z.discriminatedUnion('type', [
       variantA.extend({ protocol: z.literal('p2') }),
       variantB.extend({ protocol: z.literal('p2') }),
@@ -73,7 +73,7 @@ describe('объединение у читателя: метка — поле, �
     ]);
   });
 
-  it('варианты различает только СОЧЕТАНИЕ меток — выбор по всем меткам сразу', () => {
+  it('only the COMBINATION of tags distinguishes the variants: the choice is by all tags at once', () => {
     const combined = z.union([
       z.strictObject({ proto: z.literal('p1'), type: z.literal('a'), x: z.string() }),
       z.strictObject({ proto: z.literal('p2'), type: z.literal('a'), y: z.number() }),
@@ -85,10 +85,10 @@ describe('объединение у читателя: метка — поле, �
       combined,
     );
     expect(outcome.violations).toEqual(['union-option-unmatched ']);
-    expect(outcome.messages).toEqual([expect.stringContaining('сочетание меток')]);
+    expect(outcome.messages).toEqual([expect.stringContaining('tag combination')]);
   });
 
-  it('меток, различающих варианты, нет — выбор сверкой формы; не подошёл ни один — отказ с причиной', () => {
+  it('there are no tags that distinguish the variants: the choice by shape comparison; none matched is a rejection with a reason', () => {
     const untagged = z.union([
       z.strictObject({ protocol: z.literal('p1'), x: z.string() }),
       z.strictObject({ protocol: z.literal('p1'), y: z.number() }),
@@ -96,10 +96,10 @@ describe('объединение у читателя: метка — поле, �
     expect(verdict(untagged, untagged, 'aligned').violations).toEqual([]);
     const outcome = verdict(z.strictObject({ protocol: z.literal('p1'), z: z.boolean() }), untagged);
     expect(outcome.violations).toEqual(['union-option-unmatched ']);
-    expect(outcome.messages).toEqual([expect.stringContaining('не различают')]);
+    expect(outcome.messages).toEqual([expect.stringContaining('do not distinguish')]);
   });
 
-  it('размеченное объединение с null у читателя — метка всё равно выбирает вариант', () => {
+  it('a discriminated union with null on the reader: the tag still chooses the variant', () => {
     const variant = (kind: string) => z.strictObject({ kind: z.literal(kind), at: z.string() });
     const reader = z.discriminatedUnion('kind', [variant('a'), variant('b')]).nullable();
     expect(verdict(reader, reader, 'aligned').violations).toEqual([]);
@@ -107,35 +107,35 @@ describe('объединение у читателя: метка — поле, �
   });
 });
 
-describe('набор строк писателя против объединения у читателя: каждое значение — по вариантам', () => {
+describe('a writer string set against a reader union: every value by variants', () => {
   const FAILURE = z.enum(['callbacks_unsettled', 'write_failed']).nullable();
 
-  it.each(MODES)('enum|null против enum|null — без нарушений и без переполнения стека (%s)', (mode) => {
+  it.each(MODES)('enum|null against enum|null: no violations and no stack overflow (%s)', (mode) => {
     expect(verdict(FAILURE, FAILURE, mode).violations).toEqual([]);
   });
 
-  it('внутри необязательного поля варианта — тоже', () => {
+  it('inside an optional variant field too', () => {
     const shape = z.object({ failure: FAILURE.optional() });
     expect(verdict(shape, shape, 'aligned').violations).toEqual([]);
   });
 
-  it('значение, которого читатель не знает, названо — и только оно', () => {
+  it('a value the reader does not know is named, and only it', () => {
     const outcome = verdict(z.enum(['callbacks_unsettled', 'timeout', 'write_failed']).nullable(), FAILURE);
     expect(outcome.violations).toEqual(['wire-value-unknown ']);
-    expect(outcome.messages).toEqual([expect.stringContaining('«timeout»')]);
-    expect(outcome.messages[0]).not.toContain('«write_failed»');
+    expect(outcome.messages).toEqual([expect.stringContaining('"timeout"')]);
+    expect(outcome.messages[0]).not.toContain('"write_failed"');
   });
 
-  it('значения расходятся по РАЗНЫМ вариантам читателя — каждое принимает свой', () => {
+  it('values diverge across DIFFERENT reader variants: each one accepts its own', () => {
     const reader = z.union([z.enum(['a']), z.string().regex(/^b/), z.number()]);
     expect(verdict(z.enum(['a', 'b1']), reader).violations).toEqual([]);
     const outcome = verdict(z.enum(['a', 'b1', 'c']), reader);
     expect(outcome.violations).toEqual(['wire-value-unknown ']);
-    expect(outcome.messages).toEqual([expect.stringContaining('«c»')]);
+    expect(outcome.messages).toEqual([expect.stringContaining('"c"')]);
   });
 });
 
-describe('предохранитель глубины сверки', () => {
+describe('comparison depth fuse', () => {
   const nested = (depth: number): Shape => {
     let shape: Shape = { kind: 'string' };
     for (let level = 0; level < depth; level += 1) {
@@ -144,15 +144,15 @@ describe('предохранитель глубины сверки', () => {
     return shape;
   };
 
-  it('обычная глубина сверяется', () => {
+  it('an ordinary depth is compared', () => {
     expect(run(nested(100), nested(100)).violations).toEqual([]);
   });
 
-  it('глубже потолка — понятный отказ с путём, а не переполнение стека', () => {
+  it('deeper than the ceiling: a clear rejection with a path, not a stack overflow', () => {
     expect(() => run(nested(300), nested(300))).toThrow(
       expect.objectContaining({
         name: 'ShapeComparisonError',
-        message: expect.stringContaining('глубже 256'),
+        message: expect.stringContaining('deeper than 256'),
       }),
     );
   });

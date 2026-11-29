@@ -1,9 +1,9 @@
 /**
- * Сверку двух форм нельзя довести до ответа: она ушла глубже потолка
- * (`CONTRACT_FORMAT.MAX_COMPARE_DEPTH`). Настоящая форма конечна и неглубока,
- * поэтому это либо петля в самой сверке, либо форма, которую никто не стал бы
- * писать руками. Отказ, а не «совместимо» и не переполнение стека: «не смог
- * сверить» и «нарушений нет» — разные ответы.
+ * The comparison of two shapes cannot reach an answer: it went deeper than the ceiling
+ * (`CONTRACT_FORMAT.MAX_COMPARE_DEPTH`). A real shape is finite and shallow,
+ * so this is either a loop in the comparison itself or a shape nobody would
+ * write by hand. A rejection, not "compatible" and not a stack overflow: "could not
+ * compare" and "no violations" are different answers.
  */
 export class ShapeComparisonError extends Error {
   public override readonly name = 'ShapeComparisonError';

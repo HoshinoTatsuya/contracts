@@ -1,4 +1,4 @@
-// biome-ignore-all lint/suspicious/noTemplateCurlyInString: шаблоны ключей в снимке записаны с подстановками ${0}
+// biome-ignore-all lint/suspicious/noTemplateCurlyInString: key templates in the snapshot are written with ${0} substitutions
 import { spawnSync } from 'node:child_process';
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -31,12 +31,12 @@ import { formatDescriptor } from './zod/format-descriptor';
 import { shapeFromZod } from './zod/shape-from-zod';
 
 /**
- * Утверждения внешнего аудита, подтверждённые на коде: по проверке на пункт
- * (номер пункта — в имени). Неподтверждённые пункты здесь проверяются как
- * контроль, когда это возможно (например, слеши внутри шаблона).
+ * External audit claims confirmed on the code: one check per item
+ * (the item number is in the name). Unconfirmed items are checked here as
+ * a control when possible (for example, slashes inside a pattern).
  */
 const dir = mkdtempSync(join(tmpdir(), 'contracts-external-audit-'));
-// Собранный CLI: под jest `require` идёт через его загрузчик, который ESM не грузит, — проверяется настоящий Node.
+// The built CLI: under jest `require` goes through its loader, which does not load ESM, so real Node is checked.
 const MAIN = join(__dirname, '..', 'dist', 'cli', 'main.js');
 afterAll(() => {
   rmSync(dir, { recursive: true, force: true });
@@ -67,15 +67,15 @@ const entry: ContractSnapshot = {
   examples: [],
 };
 
-describe('внешний аудит: формат и форма zod', () => {
-  it('1: служебное поле `_zod` (в том числе с циклом) в описании проверки не попадает в запись формата', () => {
+describe('external audit: format and zod shape', () => {
+  it('1: the service field `_zod` (including with a cycle) in a check description does not go into the format record', () => {
     const check: Record<string, unknown> = { check: 'string_format', format: 'uuid', type: 'string' };
     check._zod = { def: check };
     expect(outcome(() => formatDescriptor(check as never))).toBe('ok');
     expect(formatDescriptor(check as never).format).toBe('uuid');
   });
 
-  it('2, 3, 35: контроль на установленном zod — каждый встроенный формат известен; выражение или версия zod — в записи (с 0.2.0: у миноров zod выражения разные)', () => {
+  it('2, 3, 35: control on the installed zod: every built-in format is known; the expression or the zod version is in the record (since 0.2.0: zod minors have different expressions)', () => {
     const zod = z as unknown as Record<string, unknown>;
     const iso = z.iso as unknown as Record<string, unknown>;
     const made = [
@@ -84,7 +84,7 @@ describe('внешний аудит: формат и форма zod', () => {
     ].flatMap((factory) => {
       try {
         const made = factory() as unknown;
-        // parseAsync и подобные без аргументов возвращают отклонённый промис: не оставлять его необработанным.
+        // parseAsync and the like without arguments return a rejected promise: do not leave it unhandled.
         if (made instanceof Promise) {
           made.catch(() => undefined);
         }
@@ -111,7 +111,7 @@ describe('внешний аудит: формат и форма zod', () => {
     expect(bad).toEqual([]);
   });
 
-  it('5: из двух нижних границ остаётся строгая (min(5) и gt(5) — только > 5)', () => {
+  it('5: of two lower bounds the strict one remains (min(5) and gt(5) give only > 5)', () => {
     expect(shapeFromZod(z.number().min(5).pipe(z.number().gt(5)))).toEqual({
       kind: 'number',
       exclusiveMinimum: 5,
@@ -123,14 +123,14 @@ describe('внешний аудит: формат и форма zod', () => {
     });
   });
 
-  it('6: бесконечная граница — не граница, а не null в снимке', () => {
+  it('6: an infinite bound is not a bound, and not null in the snapshot', () => {
     expect(shapeFromZod(z.number().lte(Number.POSITIVE_INFINITY).pipe(z.number().gte(1)))).toEqual({
       kind: 'number',
       minimum: 1,
     });
   });
 
-  it('7: coerce.bigint наверняка принимает bigint', () => {
+  it('7: coerce.bigint surely accepts bigint', () => {
     expect(shapeFromZod(z.coerce.bigint())).toEqual({
       kind: 'opaque',
       reason: 'coerce',
@@ -140,7 +140,7 @@ describe('внешний аудит: формат и форма zod', () => {
     });
   });
 
-  it('10: min(0) — не ограничение: пересечение с тем же полем без него не отказ', () => {
+  it('10: min(0) is not a constraint: an intersection with the same field without it is not a rejection', () => {
     expect(
       outcome(() =>
         shapeFromZod(z.intersection(z.object({ a: z.string() }), z.object({ a: z.string().min(0) }))),
@@ -148,7 +148,7 @@ describe('внешний аудит: формат и форма zod', () => {
     ).toBe('ok');
   });
 
-  it('11: асинхронная схема — отказ, а не тихий откат на внутренние флаги', () => {
+  it('11: an asynchronous schema is a rejection, not a silent fallback to internal flags', () => {
     const schema = z.object({
       a: z
         .string()
@@ -156,106 +156,110 @@ describe('внешний аудит: формат и форма zod', () => {
         .refine(async () => true),
     });
     expect(outcome(() => shapeFromZod(schema, 'c'))).toMatch(
-      /^ContractDefinitionError: c: асинхронная схема/,
+      /^ContractDefinitionError: c: an asynchronous schema/,
     );
   });
 
-  it('13: lazy, каждый раз строящий новую схему, — отказ с подсказкой про рекурсию', () => {
+  it('13: a lazy that builds a new schema every time is a rejection with a hint about recursion', () => {
     const make = (): z.ZodType => z.object({ next: z.lazy(make) });
-    expect(outcome(() => shapeFromZod(make(), 'c'))).toContain('рекурсия через lazy');
+    expect(outcome(() => shapeFromZod(make(), 'c'))).toContain('recursion through a lazy');
   });
 
-  it('14: lazy без геттера — отказ контракта с путём, а не TypeError', () => {
+  it('14: lazy without a getter is a contract rejection with a path, not a TypeError', () => {
     expect(outcome(() => shapeFromZod({ _zod: { def: { type: 'lazy' } } }, 'c'))).toBe(
-      'ContractDefinitionError: c: lazy без функции-геттера',
+      'ContractDefinitionError: c: lazy without a getter function',
     );
   });
 
-  it('56: противоречивые границы — never', () => {
+  it('56: contradictory bounds give never', () => {
     expect(shapeFromZod(z.number().min(10).pipe(z.number().max(5)))).toEqual({ kind: 'never' });
     expect(shapeFromZod(z.string().min(5).pipe(z.string().max(3)))).toEqual({ kind: 'never' });
     expect(shapeFromZod(z.number().gt(5).lte(5))).toEqual({ kind: 'never' });
   });
 });
 
-describe('внешний аудит: разбор снимка', () => {
+describe('external audit: snapshot parsing', () => {
   const doc = (contracts: unknown): string => JSON.stringify({ format: 'contracts-snapshot/2', contracts });
   it.each([
-    ['15: enum с повторами', { kind: 'enum', values: ['a', 'a'] }, 'enum с повторами строк'],
+    ['15: enum with repeats', { kind: 'enum', values: ['a', 'a'] }, 'enum with repeated strings'],
     [
-      '15: ключ словаря — объект',
+      '15: a record key that is an object',
       {
         kind: 'record',
         key: { kind: 'object', fields: {}, unknownKeys: 'strip' },
         value: { kind: 'string' },
       },
-      'ключ словаря вида «object»',
+      'record key of kind "object"',
     ],
     [
-      '16: rest у strip-объекта',
+      '16: rest on a strip object',
       { kind: 'object', fields: {}, unknownKeys: 'strip', rest: { kind: 'string' } },
-      'rest у объекта с политикой strip',
+      'rest on an object with policy strip',
     ],
-  ] as const)('%s — отказ', (_name, shape, message) => {
+  ] as const)('%s is a rejection', (_name, shape, message) => {
     expect(outcome(() => assertShape(shape, 'peer', ''))).toContain(message);
   });
 
   it.each([
     [
-      '17: лишнее поле значения на проводе',
+      '17: an extra field of a wire value',
       { q: { type: 'string', value: 'a', extra: 1 } },
-      'незнакомые поля extra',
+      'unfamiliar fields extra',
     ],
     [
-      '17: значение не того вида',
+      '17: a value of the wrong kind',
       { q: { type: 'number', value: 'x' } },
-      'значение не того вида для типа number',
+      'a value of the wrong kind for type number',
     ],
     [
-      '17: шаблон без арности',
+      '17: a template without arity',
       { q: { type: 'template', value: 'k:${0}' } },
-      'значение не того вида для типа template',
+      'a value of the wrong kind for type template',
     ],
-  ] as const)('%s — отказ', (_name, wire, message) => {
+  ] as const)('%s is a rejection', (_name, wire, message) => {
     expect(outcome(() => parseSnapshot(doc({ m: { ...entry, wire } }), 'peer'))).toContain(message);
   });
 
-  it('25: запись-массив — «запись не объект», а не «неизвестная роль»', () => {
-    expect(outcome(() => parseSnapshot(doc({ m: [] }), 'peer'))).toContain('контракт m: запись не объект');
+  it('25: an array entry gives "the entry is not an object", not "unknown role"', () => {
+    expect(outcome(() => parseSnapshot(doc({ m: [] }), 'peer'))).toContain(
+      'contract m: the entry is not an object',
+    );
   });
 
-  it('26: документ-массив — названа причина', () => {
-    expect(outcome(() => parseSnapshot('[]', 'peer'))).toContain('документ — не объект, а массив');
+  it('26: an array document: the reason is named', () => {
+    expect(outcome(() => parseSnapshot('[]', 'peer'))).toContain(
+      'the document is not an object but an array',
+    );
   });
 });
 
-describe('внешний аудит: запись и сборка снимка', () => {
+describe('external audit: writing and building the snapshot', () => {
   const document = createSnapshot({
     reads: [defineContract({ name: 'm', version: '1.0.0', schema: z.object({}) })],
   });
 
-  it('20: форматтер не запускается — причина ОС, а не «код null»', () => {
+  it('20: the formatter does not start: the OS reason, not "code null"', () => {
     const root = join(dir, 'fmt');
     mkdirSync(join(root, 'node_modules', '.bin'), { recursive: true });
     writeFileSync(join(root, 'node_modules', '.bin', 'biome'), 'not executable');
     chmodSync(join(root, 'node_modules', '.bin', 'biome'), 0o644);
     expect(outcome(() => writeSnapshot('s.json', document, { formatter: 'biome', cwd: root }))).toContain(
-      'форматтер biome не запустился',
+      'formatter biome did not start',
     );
   });
 
-  it('21: форматтер удалил файл — отказ контракта, а не сырой ENOENT', () => {
+  it('21: the formatter deleted the file: a contract rejection, not a raw ENOENT', () => {
     const file = join(dir, 'gone.json');
     expect(outcome(() => writeSnapshot(file, document, { formatter: (path) => unlinkSync(path) }))).toContain(
-      'после форматтера снимок не прочитать',
+      'the snapshot cannot be read after the formatter',
     );
   });
 
-  it('22: путь снимка — каталог: названо, что не так', () => {
-    expect(outcome(() => writeSnapshot(dir, document))).toContain('путь снимка — каталог');
+  it('22: the snapshot path is a directory: what is wrong is named', () => {
+    expect(outcome(() => writeSnapshot(dir, document))).toContain('the snapshot path is a directory');
   });
 
-  it('30, 32: запись источника, не прошедшая разбор, и упавший источник — отказ с именем контракта', () => {
+  it('30, 32: a source entry that did not pass parsing, and a failed source, are a rejection with the contract name', () => {
     const broken: SnapshotSource = {
       name: 'x',
       snapshot: () => ({ ...entry, extraFields: 'maybe' }) as never,
@@ -268,27 +272,27 @@ describe('внешний аудит: запись и сборка снимка',
       },
     };
     expect(outcome(() => createSnapshot({ writes: [thrower] }))).toBe(
-      'ContractDefinitionError: y: запись снимка (роль writer) не собрана: boom',
+      'ContractDefinitionError: y: the snapshot entry (role writer) is not assembled: boom',
     );
   });
 
-  it('31: пустое имя источника — отказ', () => {
+  it('31: an empty source name is a rejection', () => {
     expect(outcome(() => createSnapshot({ reads: [{ name: ' ', snapshot: () => entry }] }))).toContain(
-      'имя контракта пустое',
+      'the contract name is empty',
     );
   });
 
-  it('33: равенство снимков — как в JSON: -0 и 0, undefined и отсутствие поля — одно', () => {
+  it('33: snapshot equality is as in JSON: -0 and 0, undefined and an absent field are the same', () => {
     const base = { format: 'f', contracts: {} };
     expect(snapshotsEqual({ ...base, x: -0 } as never, { ...base, x: 0 } as never)).toBe(true);
     expect(snapshotsEqual({ ...base, x: undefined } as never, base)).toBe(true);
   });
 
-  it('34: цикл — понятный отказ; в образце — отказ контракта', () => {
+  it('34: a cycle is a clear rejection; in an example, a contract rejection', () => {
     const cyclic: Record<string, unknown> = {};
     cyclic.self = cyclic;
     expect(outcome(() => sortedCopy(cyclic))).toBe(
-      'TypeError: циклическая ссылка: значение не записать в JSON',
+      'TypeError: a circular reference: the value cannot be written as JSON',
     );
     expect(
       outcome(() =>
@@ -299,12 +303,12 @@ describe('внешний аудит: запись и сборка снимка',
           examples: [{ a: cyclic }],
         }),
       ),
-    ).toBe('ContractDefinitionError: c (examples[0]): образец не переживает JSON без потерь');
+    ).toBe('ContractDefinitionError: c (examples[0]): the example does not survive JSON without losses');
   });
 });
 
-describe('внешний аудит: сверка', () => {
-  it('29: ключ wire, совпадающий с именем из прототипа, — обычный ключ', () => {
+describe('external audit: comparison', () => {
+  it('29: a wire key matching a name from the prototype is an ordinary key', () => {
     expect(
       codes(
         compareWire(
@@ -319,7 +323,7 @@ describe('внешний аудит: сверка', () => {
     });
   });
 
-  it('40: метка-литерал (число, булево) и несколько значений метки у писателя — по варианту на значение', () => {
+  it('40: a literal tag (number, boolean) and several tag values on the writer: one variant per value', () => {
     const reader = z.discriminatedUnion('status', [
       z.object({ status: z.literal(200), body: z.string() }),
       z.object({ status: z.literal(400), error: z.string().optional() }),
@@ -356,7 +360,7 @@ describe('внешний аудит: сверка', () => {
         }),
       ),
     ).toEqual({ violations: [], unproven: [] });
-    // Контроль: значение метки, которого читатель не знает, — по-прежнему нарушение.
+    // Control: a tag value that the reader does not know is still a violation.
     expect(
       codes(
         compareShapes(
@@ -371,7 +375,7 @@ describe('внешний аудит: сверка', () => {
     ).toBeGreaterThan(0);
   });
 
-  it('41: строки писателя против формата читателя — проверяются его выражением; формат с функцией — «не доказано»', () => {
+  it('41: writer strings against the reader format are checked by its expression; a format with a function is "not proven"', () => {
     const check = (writer: z.ZodType, reader: z.ZodType) =>
       codes(compareShapes(shapeFromZod(writer), shapeFromZod(reader), { contract: 'c', mode: 'compatible' }));
     expect(check(z.enum(['00000000-0000-0000-0000-000000000000']), z.uuid())).toEqual({
@@ -384,7 +388,7 @@ describe('внешний аудит: сверка', () => {
     });
   });
 
-  it('53: кратность дробям — без ошибки IEEE 754', () => {
+  it('53: multiples of fractions without the IEEE 754 error', () => {
     expect(
       codes(
         compareShapes(
@@ -406,7 +410,7 @@ describe('внешний аудит: сверка', () => {
     ).toEqual({ violations: [], unproven: [] });
   });
 
-  it('53 (тот же класс): несколько multipleOf одной схемы — без ошибки IEEE 754', () => {
+  it('53 (the same class): several multipleOf of one schema without the IEEE 754 error', () => {
     expect(shapeFromZod(z.number().multipleOf(0.1).multipleOf(0.3))).toEqual({
       kind: 'number',
       multipleOf: 0.3,
@@ -417,7 +421,7 @@ describe('внешний аудит: сверка', () => {
     });
   });
 
-  it('класс версий: зеркало сравнивает разобранные версии — 1.2 и 1.2.0 одна', () => {
+  it('version class: the mirror compares parsed versions: 1.2 and 1.2.0 are one', () => {
     const copy = (version: string) =>
       createSnapshot({ both: [defineContract({ name: 'm', version, schema: z.object({ a: z.string() }) })] });
     expect(compareSnapshots(copy('1.2'), copy('1.2.0'), { mode: 'mirror' }).violations).toEqual([]);
@@ -426,7 +430,7 @@ describe('внешний аудит: сверка', () => {
     ).toEqual(['mirror-difference']);
   });
 
-  it('54: читатель без поля версии — замечание; строгий — нарушение', () => {
+  it('54: a reader without a version field is a note; a strict one is a violation', () => {
     const writer = createSnapshot({
       writes: [defineContract({ name: 'm', version: '1.0.0', schema: z.object({ a: z.string() }) })],
     });
@@ -442,11 +446,11 @@ describe('внешний аудит: сверка', () => {
     };
     const lax = compareSnapshots(writer, loose);
     expect([lax.ok, lax.notes.map((note) => note.code)]).toEqual([true, ['version-field-mismatch']]);
-    // Поле версии — часть формы писателя: строгий читатель отвергнет его как лишнее поле.
+    // The version field is part of the writer shape: a strict reader will reject it as an extra field.
     expect(codes(compareSnapshots(writer, strict)).violations).toEqual(['field-rejected contractVersion']);
   });
 
-  it('52: контроль — шаблон со слешами внутри разбирается и проверяет', () => {
+  it('52: control: a pattern with slashes inside parses and checks', () => {
     expect(regexOf('/^\\d{2}\\/\\d{2}$/')?.test('12/34')).toBe(true);
     expect(regexOf('/a/b/i')?.flags).toBe('i');
     expect(outcome(() => assertShape({ kind: 'string', patterns: ['/^https?:\\/\\/x$/'] }, 'peer', ''))).toBe(
@@ -454,7 +458,7 @@ describe('внешний аудит: сверка', () => {
     );
   });
 
-  it('55: контроль — поле версии `__proto__` остаётся полем и доезжает', () => {
+  it('55: control: the version field `__proto__` stays a field and arrives', () => {
     const contract = defineContract({
       name: 'p',
       version: '1.0.0',
@@ -466,23 +470,23 @@ describe('внешний аудит: сверка', () => {
   });
 });
 
-describe('внешний аудит: значения на проводе и TypeScript', () => {
-  it('43: построитель с параметром по умолчанию или rest — отказ', () => {
+describe('external audit: wire values and TypeScript', () => {
+  it('43: a builder with a default parameter or rest is a rejection', () => {
     expect(outcome(() => wireFromValues({ key: (id = 'x') => `k:${id}` }))).toContain(
-      'параметр по умолчанию или rest',
+      'default parameter or rest',
     );
     expect(outcome(() => wireFromValues({ key: (...ids: string[]) => ids.join(':') }))).toContain(
-      'параметр по умолчанию или rest',
+      'default parameter or rest',
     );
   });
 
-  it('44: построитель, упавший на подстановках, — отказ контракта', () => {
+  it('44: a builder that failed on the substitutions is a contract rejection', () => {
     expect(outcome(() => wireFromValues({ key: (id: number) => `k:${id.toFixed(0)}` }, 'c'))).toMatch(
-      /^ContractDefinitionError: c \(wire:key\): построитель ключа упал/,
+      /^ContractDefinitionError: c \(wire:key\): the key builder failed/,
     );
   });
 
-  it('42: файл объявления не просматривается', () => {
+  it('42: the declaration file is not scanned', () => {
     const root = join(dir, 'literals');
     mkdirSync(root, { recursive: true });
     writeFileSync(join(root, 'contract.ts'), "export const Q = 'scan-tasks';\n");
@@ -493,14 +497,14 @@ describe('внешний аудит: значения на проводе и Typ
     expect([scan.files, scan.hits.map((hit) => hit.file)]).toEqual([1, ['use.ts']]);
   });
 
-  it('46: рекурсивное объединение — отказ «рекурсивный тип»', () => {
+  it('46: a recursive union is a "recursive type" rejection', () => {
     writeFileSync(join(dir, 'json.ts'), 'export type Json = string | number | Json[];\n');
     expect(outcome(() => shapeFromTypeScript({ file: join(dir, 'json.ts'), type: 'Json' }))).toContain(
-      'рекурсивный тип',
+      'recursive type',
     );
   });
 
-  it('47, 48: реэкспорт и объявление функции-построителя находятся', () => {
+  it('47, 48: a re-export and a builder function declaration are found', () => {
     writeFileSync(
       join(dir, 'dto.ts'),
       'export interface Dto { a: string }\nexport function lockKey(id: string) { return `lock:${id}`; }\n',
@@ -517,17 +521,17 @@ describe('внешний аудит: значения на проводе и Typ
   });
 });
 
-describe('внешний аудит: CLI', () => {
-  it('51: `--ключ=значение`', () => {
+describe('external audit: CLI', () => {
+  it('51: `--key=value`', () => {
     expect(parseFlags(['--mode=mirror', '--json'], ['mode'], ['json'])).toEqual({
       mode: 'mirror',
       json: 'true',
     });
-    expect(outcome(() => parseFlags(['--mode='], ['mode']))).toContain('нет значения');
-    expect(outcome(() => parseFlags(['--json=1'], [], ['json']))).toContain('без значения');
+    expect(outcome(() => parseFlags(['--mode='], ['mode']))).toContain('has no value');
+    expect(outcome(() => parseFlags(['--json=1'], [], ['json']))).toContain('takes no value');
   });
 
-  it('39: контроль — модуль снимка в ESM (.mjs) грузится собранным CLI на Node 24', () => {
+  it('39: control: a snapshot module in ESM (.mjs) is loaded by the built CLI on Node 24', () => {
     const shape: Shape = { kind: 'object', fields: {}, unknownKeys: 'strip' };
     const doc = serializeSnapshot({
       format: 'contracts-snapshot/2',
@@ -541,7 +545,7 @@ describe('внешний аудит: CLI', () => {
     });
     expect([run.status, run.stdout, run.stderr]).toEqual([
       0,
-      'снимок записан: snap.json (контрактов 1)\n',
+      'snapshot written: snap.json (1 contract(s))\n',
       '',
     ]);
     const legacy = (value: string) =>

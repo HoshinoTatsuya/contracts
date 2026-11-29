@@ -1,9 +1,9 @@
 import type { EngineType } from './engine-type.type';
 
 /**
- * Вид типа, одинаковый у всех компиляторов: порядок проверок в адаптере
- * повторяет порядок разбора формы (ошибка компилятора раньше `any`, литерал
- * раньше примитива, примитив раньше объединения).
+ * A type kind that is the same for all compilers: the order of checks in the adapter
+ * repeats the order of shape parsing (a compiler error before `any`, a literal
+ * before a primitive, a primitive before a union).
  */
 export type TypeView =
   | {

@@ -2,11 +2,11 @@ import { PeerSnapshotUnavailableError } from '../errors/peer-snapshot-unavailabl
 import type { PeerSource } from '../types/peer-source.type';
 
 /**
- * Источник снимка из строки CLI:
- * `file:<путь>` (или просто путь), `git:<репозиторий>#<ref>:<путь>`,
- * `clone:<url>#<ref>:<путь>`, `deployed:<запись>@<репозиторий или url>`.
- * Ревизия отделяется ПОСЛЕДНИМ `#`, путь — первым `:` после него (в имени
- * ref git двоеточия не допускает), поэтому `C:\…` и `https://…` разбираются.
+ * A snapshot source from a CLI string:
+ * `file:<path>` (or just a path), `git:<repository>#<ref>:<path>`,
+ * `clone:<url>#<ref>:<path>`, `deployed:<record>@<repository or url>`.
+ * The revision is separated by the LAST `#`, the path by the first `:` after it (git does not allow colons
+ * in a ref name), so `C:\…` and `https://…` parse.
  */
 export function parsePeerSource(text: string): PeerSource {
   const fail = (detail: string): never => {
@@ -15,12 +15,12 @@ export function parsePeerSource(text: string): PeerSource {
   const located = (rest: string): { readonly where: string; readonly ref: string; readonly path: string } => {
     const hash = rest.lastIndexOf('#');
     if (hash <= 0) {
-      return fail('ожидалось <где>#<ref>:<путь>');
+      return fail('expected <where>#<ref>:<path>');
     }
     const tail = rest.slice(hash + 1);
     const colon = tail.indexOf(':');
     if (colon <= 0 || colon === tail.length - 1) {
-      return fail('ожидалось <где>#<ref>:<путь>');
+      return fail('expected <where>#<ref>:<path>');
     }
     return { where: rest.slice(0, hash), ref: tail.slice(0, colon), path: tail.slice(colon + 1) };
   };
@@ -36,10 +36,10 @@ export function parsePeerSource(text: string): PeerSource {
     const rest = text.slice(9);
     const at = rest.indexOf('@');
     if (at <= 0 || at === rest.length - 1) {
-      return fail('ожидалось deployed:<запись>@<репозиторий>');
+      return fail('expected deployed:<record>@<repository>');
     }
     return { kind: 'deployed', record: rest.slice(0, at), repo: rest.slice(at + 1) };
   }
   const path = text.startsWith('file:') ? text.slice(5) : text;
-  return path === '' ? fail('пустой путь') : { kind: 'file', path };
+  return path === '' ? fail('empty path') : { kind: 'file', path };
 }

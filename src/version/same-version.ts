@@ -1,7 +1,7 @@
 import { compareVersions } from './compare-versions';
 import { parseVersion } from './parse-version';
 
-/** Одна ли это версия: сравниваются разобранные (`1.2` и `1.2.0` — одна), неразобранные и `null` — как есть. */
+/** Whether it is the same version: parsed ones are compared (`1.2` and `1.2.0` are the same), unparsed ones and `null` as is. */
 export function sameVersion(a: string | null, b: string | null): boolean {
   if (a === b) {
     return true;

@@ -3,21 +3,21 @@ import { describeThrown } from './describe-thrown';
 import { issuePath } from './issue-path';
 
 /**
- * Синхронный разбор Standard Schema с исходом, который нельзя перепутать.
+ * A synchronous Standard Schema parse with an outcome that cannot be confused.
  *
- * `~standard.validate` zod 4 ловит синхронное исключение схемы (`JSON.parse`
- * в `transform`, `new URL` в `refine`, дискриминатор через `lazy`) и уходит
- * в асинхронный разбор: вместо исключения возвращается ОТКЛОНЁННЫЙ Promise.
- * Брошенный мимо него отказ оставлял Promise без обработчика — и процесс
- * падал с кодом 1, хотя вызывающий ловил ошибку. Поэтому:
+ * zod 4's `~standard.validate` catches a synchronous schema exception (`JSON.parse`
+ * in `transform`, `new URL` in `refine`, a discriminator through `lazy`) and goes
+ * into an asynchronous parse: instead of an exception a REJECTED Promise is returned.
+ * A rejection thrown past it left the Promise without a handler, and the process
+ * crashed with code 1 even though the caller caught the error. So:
  *
- * - любой Promise из `validate` получает обработчик (отклонение не
- *   «необработанное»);
- * - причина устанавливается синхронно повторным разбором `_zod.run` в
- *   синхронном режиме: исключение схемы — `threw` с самим исключением,
- *   настоящая асинхронность (`async refine`) — `async`;
- * - схема без `_zod.run` (не zod) и Promise из `validate` — `async`: что
- *   внутри, синхронно не узнать, а «разобрано» сказать нельзя.
+ * - any Promise from `validate` gets a handler (the rejection is not
+ *   "unhandled");
+ * - the reason is established synchronously by a repeated `_zod.run` parse in
+ *   synchronous mode: a schema exception is `threw` with the exception itself,
+ *   real asynchrony (`async refine`) is `async`;
+ * - a schema without `_zod.run` (not zod) and a Promise from `validate` are `async`: what is
+ *   inside cannot be learned synchronously, and "parsed" cannot be said.
  */
 export function validateStandard(
   schema: unknown,
@@ -32,7 +32,7 @@ export function validateStandard(
     candidate !== null &&
     typeof (candidate as { then?: unknown }).then === 'function';
   const silence = (pending: PromiseLike<unknown>): void => {
-    // Обработчик на оба исхода: отклонение больше не «необработанное», результат не нужен.
+    // A handler for both outcomes: the rejection is no longer "unhandled", the result is not needed.
     pending.then(
       () => undefined,
       () => undefined,
@@ -40,7 +40,10 @@ export function validateStandard(
   };
   const validate = (schema as { '~standard'?: { validate?: unknown } } | null)?.['~standard']?.validate;
   if (typeof validate !== 'function') {
-    return { kind: 'threw', error: new TypeError('у схемы нет ~standard.validate (не Standard Schema)') };
+    return {
+      kind: 'threw',
+      error: new TypeError('the schema has no ~standard.validate (not a Standard Schema)'),
+    };
   }
   let result: unknown;
   try {
@@ -68,7 +71,7 @@ export function validateStandard(
       }
       return { kind: 'async' };
     } catch (error) {
-      // Чтение брошенного (геттер message, constructor) само может бросить — тогда это исключение схемы, а не async.
+      // Reading what was thrown (a message getter, constructor) may throw itself; then it is a schema exception, not async.
       let asyncOnly = false;
       try {
         const message = error instanceof Error ? error.message : '';
@@ -93,7 +96,7 @@ export function validateStandard(
         const head = typeof first === 'object' && first !== null ? first.key : first;
         return {
           path: issuePath(issue.path),
-          message: describeThrown(issue.message ?? 'отклонено схемой'),
+          message: describeThrown(issue.message ?? 'rejected by the schema'),
           ...(head === undefined ? {} : { head: describeThrown(head) }),
         };
       }),

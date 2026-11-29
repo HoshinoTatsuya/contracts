@@ -14,28 +14,28 @@ import { compareWire } from './compare-wire';
 import { toVerdict } from './to-verdict';
 
 /**
- * Изменение СВОЕГО контракта относительно прежнего снимка (закоммиченного,
- * из ветки по умолчанию, развёрнутого): другая сторона ещё живёт на прежней
- * версии, поэтому проверяется то, что сломает её.
+ * A change of OUR OWN contract relative to the previous snapshot (committed,
+ * from the default branch, deployed): the other side still runs the previous
+ * version, so what would break it is checked.
  *
- * - сторона пишет — новая форма писателя (с новой политикой записи) против
- *   прежней формы читателя: удалённое поле, новое обязательное, сменившийся
- *   тип, новая строка на проводе, поля вне формы на проводе;
- * - сторона читает — прежняя форма писателя против новой формы читателя:
- *   новое обязательное поле, сужение набора строк, строгость к неизвестным
- *   полям, снятый `legacyVersion` (прежние писатели без версии);
- * - `both` — оба направления.
+ * - the side writes: the new writer shape (with the new writer policy) against
+ *   the previous reader shape: a removed field, a new required one, a changed
+ *   type, a new wire string, fields outside the shape on the wire;
+ * - the side reads: the previous writer shape against the new reader shape:
+ *   a new required field, a narrowed string set, strictness towards unknown
+ *   fields, a removed `legacyVersion` (previous writers without a version);
+ * - `both`: both directions.
  *
- * Непрозрачный узел, одинаковый в обеих версиях на одном пути, — замечание,
- * а не «не доказано»: форма вокруг него не менялась (изменение самой функции
- * снимок не видит — это сказано в замечании).
+ * An opaque node that is the same in both versions at the same path is a note,
+ * not "not proven": the shape around it did not change (the snapshot does not see a change of the function
+ * itself; the note says so).
  *
- * Мажор поднят — проверка формы не делается: несовместимость объявлена, и
- * читатель прежнего мажора отвергнет сообщение громко (замечание об этом
- * остаётся). Форма, значения на проводе или политика изменились, а версия та
- * же (сравнивается разобранная версия: `1.2` и `1.2.0` — одна), — нарушение:
- * на рантайме изменение было бы неразличимо. Удалённый контракт и пропавшее
- * значение на проводе — нарушения.
+ * The major is bumped: the shape check is not done, the incompatibility is declared, and
+ * a reader of the previous major will reject the message loudly (a note about it
+ * remains). The shape, wire values or policy changed while the version stayed the
+ * same (the parsed version is compared: `1.2` and `1.2.0` are the same): a violation:
+ * at runtime the change would be indistinguishable. A removed contract and a disappeared
+ * wire value are violations.
  */
 export function checkEvolution(previous: SnapshotDocument, next: SnapshotDocument): Verdict {
   const violations: Finding[] = [];
@@ -55,7 +55,7 @@ export function checkEvolution(previous: SnapshotDocument, next: SnapshotDocumen
     const before = Object.hasOwn(previous.contracts, name) ? previous.contracts[name] : undefined;
     const after = Object.hasOwn(next.contracts, name) ? next.contracts[name] : undefined;
     if (before === undefined) {
-      notes.push({ contract: name, code: FINDING_CODE.contractMissing, path: '', message: 'новый контракт' });
+      notes.push({ contract: name, code: FINDING_CODE.contractMissing, path: '', message: 'new contract' });
       continue;
     }
     if (after === undefined) {
@@ -63,7 +63,7 @@ export function checkEvolution(previous: SnapshotDocument, next: SnapshotDocumen
         contract: name,
         code: FINDING_CODE.contractMissing,
         path: '',
-        message: 'контракт удалён, а другая сторона может быть ещё на прежней версии',
+        message: 'the contract is removed, but the other side may still be on the previous version',
       });
       continue;
     }
@@ -74,10 +74,10 @@ export function checkEvolution(previous: SnapshotDocument, next: SnapshotDocumen
         contract: name,
         code: FINDING_CODE.versionDecreased,
         path: '',
-        message: `версия снизилась: ${before.version} → ${after.version}`,
+        message: `the version went down: ${before.version} → ${after.version}`,
       });
     }
-    // Текст причины непрозрачного узла в сравнение не входит: формулировка — не изменение контракта.
+    // The reason text of an opaque node is not part of the comparison: a wording is not a contract change.
     const changed =
       shapeKey(before.shape) !== shapeKey(after.shape) ||
       stableJson(before.wire) !== stableJson(after.wire) ||
@@ -89,7 +89,7 @@ export function checkEvolution(previous: SnapshotDocument, next: SnapshotDocumen
         contract: name,
         code: FINDING_CODE.versionNotBumped,
         path: '',
-        message: `форма, значения на проводе или политика изменились, а версия та же (${before.version} → ${after.version})`,
+        message: `the shape, wire values or policy changed, but the version is the same (${before.version} → ${after.version})`,
       });
     }
     if (oldVersion !== null && newVersion !== null && newVersion.major !== oldVersion.major) {
@@ -97,7 +97,7 @@ export function checkEvolution(previous: SnapshotDocument, next: SnapshotDocumen
         contract: name,
         code: FINDING_CODE.majorMismatch,
         path: '',
-        message: `мажор поднят ${before.version} → ${after.version}: читатели прежнего мажора отвергнут сообщения`,
+        message: `the major is bumped ${before.version} → ${after.version}: readers of the previous major will reject the messages`,
       });
       continue;
     }
@@ -106,11 +106,11 @@ export function checkEvolution(previous: SnapshotDocument, next: SnapshotDocumen
         contract: name,
         code: FINDING_CODE.versionFieldMismatch,
         path: '',
-        message: `поле версии сменилось без мажора: ${JSON.stringify(before.versionField)} → ${JSON.stringify(after.versionField)}`,
+        message: `the version field changed without a major: ${JSON.stringify(before.versionField)} → ${JSON.stringify(after.versionField)}`,
       });
     }
     if (after.role !== 'reader') {
-      const direction = 'новая версия пишет → прежняя читает';
+      const direction = 'writer in the new version → reader in the previous one';
       directed(
         compareShapes(after.shape, before.shape, {
           contract: name,
@@ -123,13 +123,13 @@ export function checkEvolution(previous: SnapshotDocument, next: SnapshotDocumen
       violations.push(...checkExamples(after.examples, before.shape, { contract: name, direction }));
     }
     if (after.role !== 'writer') {
-      const direction = 'прежняя версия пишет → новая читает';
+      const direction = 'writer in the previous version → reader in the new one';
       if (before.legacyVersion !== null && after.legacyVersion === null && after.versionField !== null) {
         violations.push({
           contract: name,
           code: FINDING_CODE.versionFieldMismatch,
           path: '',
-          message: `${direction}: legacyVersion ${before.legacyVersion} снят — payload без версии от прежних писателей будет отвергнут`,
+          message: `${direction}: legacyVersion ${before.legacyVersion} is removed; a payload without a version from previous writers will be rejected`,
         });
       }
       directed(
@@ -147,9 +147,9 @@ export function checkEvolution(previous: SnapshotDocument, next: SnapshotDocumen
       compareWire(after.wire, before.wire, {
         contract: name,
         mode: 'compatible',
-        labels: ['в новой версии', 'в прежней'],
+        labels: ['in the new version', 'in the previous one'],
       }),
-      'значения на проводе',
+      'wire values',
     );
   }
 

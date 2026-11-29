@@ -1,10 +1,10 @@
 import { regexOf } from './regex-of';
 
 /**
- * Выражение, которым zod проверяет формат ЦЕЛИКОМ, из записи формата
- * (`uuid{"pattern":"/…/"}`). Формат, который zod проверяет ещё и функцией
- * (в записи — версия zod), формат без выражения и неразбираемая запись —
- * `undefined`: проверить его снимком нечем.
+ * The expression by which zod checks a format ENTIRELY, from the format record
+ * (`uuid{"pattern":"/…/"}`). A format that zod also checks with a function
+ * (the record holds the zod version), a format without an expression and an unparseable record give
+ * `undefined`: the snapshot has nothing to check it with.
  */
 export function formatRule(format: string): RegExp | undefined {
   const brace = format.indexOf('{');

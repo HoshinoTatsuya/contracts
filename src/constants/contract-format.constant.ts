@@ -2,40 +2,40 @@ import { deepFreeze } from '../deep-freeze';
 
 export const CONTRACT_FORMAT = {
   /**
-   * Поле `format` снимка: другой формат — отказ разбора, а не «пустой снимок».
-   * Формат /1 (до 0.2.0) не отличал `z.unknown()` от потерянной семантики
-   * (`coerce`, `transform`…) и не нёс политику записи, поэтому не читается.
-   * Снимки до 0.4.0 несут тег с префиксом пространства имён
-   * (`<scope>-contracts-snapshot/2`) — это тот же формат, он читается.
+   * The snapshot `format` field: another format is a parse rejection, not "an empty snapshot".
+   * Format /1 (before 0.2.0) did not tell `z.unknown()` from lost semantics
+   * (`coerce`, `transform`…) and did not carry the writer policy, so it is not read.
+   * Snapshots before 0.4.0 carry a tag with a namespace prefix
+   * (`<scope>-contracts-snapshot/2`): it is the same format, it is read.
    */
   SNAPSHOT: 'contracts-snapshot/2',
-  /** Поле `format` записи о развёрнутой ревизии (прежний тег с префиксом тоже читается). */
+  /** The `format` field of a deployed revision record (the former prefixed tag is read too). */
   DEPLOYED: 'contracts-deployed/1',
-  /** Имя файла снимка, когда источник — каталог. */
+  /** The snapshot file name when the source is a directory. */
   SNAPSHOT_FILE: 'contracts.snapshot.json',
-  /** Поле версии в payload по умолчанию. */
+  /** The default version field in the payload. */
   VERSION_FIELD: 'contractVersion',
-  /** Переменная окружения, по которой гейт переписывает закоммиченный снимок. */
+  /** The environment variable by which the gate rewrites the committed snapshot. */
   UPDATE_ENV: 'CONTRACTS_UPDATE',
   /**
-   * Потолок вложенности сверки форм. Настоящая форма неглубока (десятки
-   * уровней); глубже — петля в сверке или форма, которую не пишут руками, и
-   * это отказ `ShapeComparisonError`, а не переполнение стека.
+   * The nesting ceiling of shape comparison. A real shape is shallow (tens of
+   * levels); deeper means a loop in the comparison or a shape nobody writes by hand, and
+   * it is a `ShapeComparisonError` rejection, not a stack overflow.
    */
   MAX_COMPARE_DEPTH: 256,
   /**
-   * Потолок вложенности при снятии формы (схема Zod, тип TypeScript) и при
-   * обходе payload рантаймом: допускается ровно столько уровней (корень —
-   * первый). Глубже — отказ с путём
-   * (`ContractDefinitionError` / `ContractPayloadError`), а не
+   * The nesting ceiling when taking a shape (a Zod schema, a TypeScript type) and when
+   * the runtime walks a payload: exactly this many levels are allowed (the root is
+   * the first). Deeper is a rejection with a path
+   * (`ContractDefinitionError` / `ContractPayloadError`), not
    * `RangeError: Maximum call stack size exceeded`.
    */
   MAX_SHAPE_DEPTH: 256,
   /**
-   * Потолок числа путей неизвестных полей в событии наблюдателя и в
-   * `ReadResult.unknownFields`: индексы массивов сворачиваются в `[]`, повторы
-   * убираются, остальное считается в `omittedUnknownFields`. Иначе 200 тысяч
-   * элементов с лишним полем — 200 тысяч путей в метке метрики.
+   * The ceiling of the number of unknown field paths in an observer event and in
+   * `ReadResult.unknownFields`: array indexes collapse into `[]`, repeats
+   * are removed, the rest is counted in `omittedUnknownFields`. Otherwise 200 thousand
+   * elements with an extra field are 200 thousand paths in a metric label.
    */
   MAX_UNKNOWN_PATHS: 100,
 } as const;

@@ -1,4 +1,4 @@
-/** Дерево ревизии во временном каталоге; `dispose()` его удаляет. */
+/** A revision tree in a temporary directory; `dispose()` removes it. */
 export interface ExportedTree {
   readonly dir: string;
   dispose(): void;

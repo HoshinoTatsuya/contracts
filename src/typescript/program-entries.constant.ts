@@ -3,9 +3,9 @@ import type { TypeScriptEngine } from '../types/type-script-engine.type';
 import type { TypeScriptProgram } from '../types/type-script-program.type';
 
 /**
- * Что стоит за программой, которую вернул `createProgram`: движок и его
- * программа. Снаружи у программы только `compiler` и `dispose` — внутренности
- * компилятора в декларации пакета не попадают.
+ * What stands behind a program returned by `createProgram`: the engine and its
+ * program. From the outside a program has only `compiler` and `dispose`: compiler
+ * internals do not get into the package declarations.
  */
 export const PROGRAM_ENTRIES = new WeakMap<
   TypeScriptProgram,

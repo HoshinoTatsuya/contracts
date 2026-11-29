@@ -1,9 +1,9 @@
 import { parseSnapshot } from './parse-snapshot';
 
 /**
- * «Золотая» таблица: точный итог (код, путь, ТЕКСТ) на каждый случай. Ожидания записаны
- * генератором с собранного пакета и прочитаны глазами; изменение поведения или текста находки
- * обязано менять эту таблицу осознанно.
+ * A "golden" table: the exact outcome (code, path, TEXT) for every case. The expectations were written
+ * by a generator from the built package and read by eye; a change of behaviour or of a finding text
+ * must change this table deliberately.
  */
 
 const ENTRY = {
@@ -18,137 +18,141 @@ const ENTRY = {
 };
 const SHAPES: ReadonlyArray<readonly [string, unknown, string]> = [
   [
-    'не объект',
+    'not an object',
     'x',
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: (корень): форма — не объект',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: (root): the shape is not an object',
   ],
-  ['массив', [], 'SnapshotFormatError: peer: контракт m: не снимок контрактов: (корень): форма — не объект'],
   [
-    'неизвестный вид',
+    'array',
+    [],
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: (root): the shape is not an object',
+  ],
+  [
+    'unknown kind',
     { kind: 'set' },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: (корень): неизвестный вид формы "set"',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: (root): unknown shape kind "set"',
   ],
   [
-    'вид не строка',
+    'kind is not a string',
     { kind: 1 },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: (корень): неизвестный вид формы 1',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: (root): unknown shape kind 1',
   ],
   [
-    'лишний ключ',
+    'extra key',
     { kind: 'number', integer: true, flags: 'x' },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: (корень): незнакомые ключи узла «number»: flags',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: (root): unfamiliar keys of node "number": flags',
   ],
   [
-    'minLength не число',
+    'minLength is not a number',
     { kind: 'string', minLength: '1' },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: (корень): minLength — не число',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: (root): minLength is not a number',
   ],
   [
     'maxLength NaN',
     { kind: 'string', maxLength: null },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: (корень): maxLength — не число',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: (root): maxLength is not a number',
   ],
   [
-    'patterns не список',
+    'patterns is not a list',
     { kind: 'string', patterns: '/a/' },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: (корень): patterns — не список строк',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: (root): patterns is not a list of strings',
   ],
   [
-    'patterns: не строки',
+    'patterns: not strings',
     { kind: 'string', patterns: [1] },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: (корень): patterns — не список строк',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: (root): patterns is not a list of strings',
   ],
   [
-    'шаблон-не-литерал',
+    'pattern that is not a literal',
     { kind: 'string', patterns: ['^a'] },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: (корень): шаблон "^a" — не литерал /…/флаги или не компилируется',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: (root): pattern "^a" is not a /…/flags literal or does not compile',
   ],
   [
-    'formats: не строки',
+    'formats: not strings',
     { kind: 'string', formats: [1] },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: (корень): formats — не список строк',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: (root): formats is not a list of strings',
   ],
   [
-    'number: границы не числа',
+    'number: bounds are not numbers',
     { kind: 'number', minimum: 'a' },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: (корень): minimum — не число',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: (root): minimum is not a number',
   ],
   [
-    'number: integer не true',
+    'number: integer is not true',
     { kind: 'number', integer: false },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: (корень): integer — не true',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: (root): integer is not true',
   ],
   [
     'number: multipleOf',
     { kind: 'number', multipleOf: '2' },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: (корень): multipleOf — не число',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: (root): multipleOf is not a number',
   ],
   [
-    'enum без values',
+    'enum without values',
     { kind: 'enum' },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: (корень): enum без списка строк',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: (root): enum without a list of strings',
   ],
   [
-    'enum с числом',
+    'enum with a number',
     { kind: 'enum', values: [1] },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: (корень): enum без списка строк',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: (root): enum without a list of strings',
   ],
   [
-    'литерал-строка',
+    'string literal',
     { kind: 'literal', value: 'a' },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: (корень): литерал не число и не булево',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: (root): a literal that is neither a number nor a boolean',
   ],
   [
-    'template без pattern',
+    'template without pattern',
     { kind: 'template' },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: (корень): шаблон без pattern',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: (root): pattern without pattern',
   ],
   [
-    'template не компилируется',
+    'template does not compile',
     { kind: 'template', pattern: '(' },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: (корень): шаблон "(" не компилируется',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: (root): pattern "(" does not compile',
   ],
   [
-    'object без fields',
+    'object without fields',
     { kind: 'object', unknownKeys: 'strip' },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: (корень): объект без fields',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: (root): an object without fields',
   ],
   [
-    'object: fields массив',
+    'object: fields is an array',
     { kind: 'object', fields: [], unknownKeys: 'strip' },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: (корень): объект без fields',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: (root): an object without fields',
   ],
   [
-    'object: политика',
+    'object: policy',
     { kind: 'object', fields: {}, unknownKeys: 'drop' },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: (корень): неизвестная политика лишних полей "drop"',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: (root): unknown extra field policy "drop"',
   ],
   [
-    'object: поле без optional',
+    'object: a field without optional',
     { kind: 'object', fields: { a: { shape: { kind: 'string' } } }, unknownKeys: 'strip' },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: (корень): поле a без optional',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: (root): field a without optional',
   ],
   [
-    'object: поле null',
+    'object: a null field',
     { kind: 'object', fields: { a: null }, unknownKeys: 'strip' },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: (корень): поле a без optional',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: (root): field a without optional',
   ],
   [
-    'object: лишний ключ поля',
+    'object: an extra field key',
     {
       kind: 'object',
       fields: { a: { optional: true, shape: { kind: 'string' }, deprecated: true } },
       unknownKeys: 'strip',
     },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: (корень): поле a: незнакомые ключи deprecated',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: (root): field a: unfamiliar keys deprecated',
   ],
   [
-    'object: вложенная форма',
+    'object: nested shape',
     { kind: 'object', fields: { a: { optional: true, shape: { kind: 'x' } } }, unknownKeys: 'strip' },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: a: неизвестный вид формы "x"',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: a: unknown shape kind "x"',
   ],
   [
-    'object: вложенный путь',
+    'object: nested path',
     {
       kind: 'object',
       fields: {
@@ -163,248 +167,252 @@ const SHAPES: ReadonlyArray<readonly [string, unknown, string]> = [
       },
       unknownKeys: 'strip',
     },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: a.b: неизвестный вид формы "x"',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: a.b: unknown shape kind "x"',
   ],
   [
     'object: rest',
     { kind: 'object', fields: {}, unknownKeys: 'keep', rest: { kind: 'x' } },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: {*}: неизвестный вид формы "x"',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: {*}: unknown shape kind "x"',
   ],
   [
     'record: key',
     { kind: 'record', key: { kind: 'x' }, value: { kind: 'string' } },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: {key}: неизвестный вид формы "x"',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: {key}: unknown shape kind "x"',
   ],
   [
     'record: value',
     { kind: 'record', key: { kind: 'string' }, value: { kind: 'x' } },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: {*}: неизвестный вид формы "x"',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: {*}: unknown shape kind "x"',
   ],
   [
     'array: element',
     { kind: 'array', element: { kind: 'x' } },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: []: неизвестный вид формы "x"',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: []: unknown shape kind "x"',
   ],
   [
     'array: minItems',
     { kind: 'array', element: { kind: 'string' }, minItems: 'x' },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: (корень): minItems — не число',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: (root): minItems is not a number',
   ],
   [
-    'tuple без items',
+    'tuple without items',
     { kind: 'tuple' },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: (корень): кортеж без items',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: (root): a tuple without items',
   ],
   [
-    'tuple: член',
+    'tuple: member',
     { kind: 'tuple', items: [{ kind: 'string' }, { kind: 'x' }] },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: [1]: неизвестный вид формы "x"',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: [1]: unknown shape kind "x"',
   ],
   [
     'tuple: rest',
     { kind: 'tuple', items: [], rest: { kind: 'x' } },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: [...]: неизвестный вид формы "x"',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: [...]: unknown shape kind "x"',
   ],
   [
-    'union без options',
+    'union without options',
     { kind: 'union' },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: (корень): объединение без options',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: (root): a union without options',
   ],
   [
-    'union: вариант',
+    'union: variant',
     { kind: 'union', options: [{ kind: 'x' }] },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: |0: неизвестный вид формы "x"',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: |0: unknown shape kind "x"',
   ],
   [
-    'opaque без reason',
+    'opaque without reason',
     { kind: 'opaque', upper: { kind: 'string' } },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: (корень): непрозрачный узел без reason',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: (root): an opaque node without reason',
   ],
   [
-    'opaque: пустой reason',
+    'opaque: empty reason',
     { kind: 'opaque', reason: '', upper: { kind: 'string' } },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: (корень): непрозрачный узел без reason',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: (root): an opaque node without reason',
   ],
   [
     'opaque: upper',
     { kind: 'opaque', reason: 'r', upper: { kind: 'x' } },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: (корень): неизвестный вид формы "x"',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: (root): unknown shape kind "x"',
   ],
   [
     'opaque: lower',
     { kind: 'opaque', reason: 'r', upper: { kind: 'string' }, lower: { kind: 'x' } },
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: (корень): неизвестный вид формы "x"',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: (root): unknown shape kind "x"',
   ],
 ];
 const DOCUMENTS: ReadonlyArray<readonly [string, string, string]> = [
   [
-    'не JSON',
+    'not JSON',
     '{',
-    "SnapshotFormatError: peer: не снимок контрактов: не JSON (Expected property name or '}' in JSON at position 1 (line 1 column 2))",
+    "SnapshotFormatError: peer: not a contracts snapshot: not JSON (Expected property name or '}' in JSON at position 1 (line 1 column 2))",
   ],
   [
-    'format чужой',
+    'foreign format',
     '{"format":"x","contracts":{}}',
-    'SnapshotFormatError: peer: не снимок контрактов: поле format "x", ожидалось "contracts-snapshot/2"',
+    'SnapshotFormatError: peer: not a contracts snapshot: format field "x", expected "contracts-snapshot/2"',
   ],
   [
     'format /1',
     '{"format":"contracts-snapshot/1","contracts":{}}',
-    'SnapshotFormatError: peer: не снимок контрактов: снимок формата /1 (библиотека до 0.2.0): он не отличал z.unknown() от потерянной семантики (coerce, transform) и не нёс политику записи — пересоберите снимок этой стороны библиотекой 0.2.0 или новее',
+    "SnapshotFormatError: peer: not a contracts snapshot: a snapshot of format /1 (library before 0.2.0): it did not tell z.unknown() from lost semantics (coerce, transform) and did not carry the writer policy; rebuild this side's snapshot with library 0.2.0 or newer",
   ],
-  ['null', 'null', 'SnapshotFormatError: peer: не снимок контрактов: документ — не объект, а null'],
   [
-    'нет contracts',
+    'null',
+    'null',
+    'SnapshotFormatError: peer: not a contracts snapshot: the document is not an object but null',
+  ],
+  [
+    'no contracts',
     '{"format":"contracts-snapshot/2"}',
-    'SnapshotFormatError: peer: не снимок контрактов: нет словаря contracts',
+    'SnapshotFormatError: peer: not a contracts snapshot: no contracts dictionary',
   ],
   [
-    'contracts массив',
+    'contracts is an array',
     '{"format":"contracts-snapshot/2","contracts":[]}',
-    'SnapshotFormatError: peer: не снимок контрактов: нет словаря contracts',
+    'SnapshotFormatError: peer: not a contracts snapshot: no contracts dictionary',
   ],
   [
-    'запись не объект',
+    'the entry is not an object',
     '{"format":"contracts-snapshot/2","contracts":{"m":1}}',
-    'SnapshotFormatError: peer: не снимок контрактов: контракт m: запись не объект',
+    'SnapshotFormatError: peer: not a contracts snapshot: contract m: the entry is not an object',
   ],
   [
-    'запись null',
+    'null entry',
     '{"format":"contracts-snapshot/2","contracts":{"m":null}}',
-    'SnapshotFormatError: peer: не снимок контрактов: контракт m: запись не объект',
+    'SnapshotFormatError: peer: not a contracts snapshot: contract m: the entry is not an object',
   ],
   [
-    'лишний ключ записи',
+    'extra entry key',
     '{"format":"contracts-snapshot/2","contracts":{"m":{"role":"reader","version":"1.0.0","versionField":"contractVersion","legacyVersion":null,"extraFields":"refused","shape":{"kind":"string"},"wire":{},"examples":[],"owner":"x"}}}',
-    'SnapshotFormatError: peer: не снимок контрактов: контракт m: незнакомые ключи записи: owner',
+    'SnapshotFormatError: peer: not a contracts snapshot: contract m: unfamiliar entry keys: owner',
   ],
   [
-    'роль',
+    'role',
     '{"format":"contracts-snapshot/2","contracts":{"m":{"role":"proxy","version":"1.0.0","versionField":"contractVersion","legacyVersion":null,"extraFields":"refused","shape":{"kind":"string"},"wire":{},"examples":[]}}}',
-    'SnapshotFormatError: peer: не снимок контрактов: контракт m: неизвестная роль "proxy"',
+    'SnapshotFormatError: peer: not a contracts snapshot: contract m: unknown role "proxy"',
   ],
   [
-    'версия',
+    'version',
     '{"format":"contracts-snapshot/2","contracts":{"m":{"role":"reader","version":"x","versionField":"contractVersion","legacyVersion":null,"extraFields":"refused","shape":{"kind":"string"},"wire":{},"examples":[]}}}',
-    'SnapshotFormatError: peer: не снимок контрактов: контракт m: версия не разобрана: "x"',
+    'SnapshotFormatError: peer: not a contracts snapshot: contract m: version is not parsed: "x"',
   ],
   [
     'versionField',
     '{"format":"contracts-snapshot/2","contracts":{"m":{"role":"reader","version":"1.0.0","versionField":1,"legacyVersion":null,"extraFields":"refused","shape":{"kind":"string"},"wire":{},"examples":[]}}}',
-    'SnapshotFormatError: peer: не снимок контрактов: контракт m: versionField — не строка и не null',
+    'SnapshotFormatError: peer: not a contracts snapshot: contract m: versionField is neither a string nor null',
   ],
   [
     'legacyVersion',
     '{"format":"contracts-snapshot/2","contracts":{"m":{"role":"reader","version":"1.0.0","versionField":"contractVersion","legacyVersion":"x","extraFields":"refused","shape":{"kind":"string"},"wire":{},"examples":[]}}}',
-    'SnapshotFormatError: peer: не снимок контрактов: контракт m: legacyVersion — не версия и не null: "x"',
+    'SnapshotFormatError: peer: not a contracts snapshot: contract m: legacyVersion is neither a version nor null: "x"',
   ],
   [
     'extraFields',
     '{"format":"contracts-snapshot/2","contracts":{"m":{"role":"reader","version":"1.0.0","versionField":"contractVersion","legacyVersion":null,"extraFields":"maybe","shape":{"kind":"string"},"wire":{},"examples":[]}}}',
-    'SnapshotFormatError: peer: не снимок контрактов: контракт m: неизвестная политика записи extraFields "maybe"',
+    'SnapshotFormatError: peer: not a contracts snapshot: contract m: unknown writer policy extraFields "maybe"',
   ],
   [
-    'форма',
+    'shape',
     '{"format":"contracts-snapshot/2","contracts":{"m":{"role":"reader","version":"1.0.0","versionField":"contractVersion","legacyVersion":null,"extraFields":"refused","shape":{"kind":"x"},"wire":{},"examples":[]}}}',
-    'SnapshotFormatError: peer: контракт m: не снимок контрактов: (корень): неизвестный вид формы "x"',
+    'SnapshotFormatError: peer: contract m: not a contracts snapshot: (root): unknown shape kind "x"',
   ],
   [
-    'wire не словарь',
+    'wire is not a dictionary',
     '{"format":"contracts-snapshot/2","contracts":{"m":{"role":"reader","version":"1.0.0","versionField":"contractVersion","legacyVersion":null,"extraFields":"refused","shape":{"kind":"string"},"wire":[],"examples":[]}}}',
-    'SnapshotFormatError: peer: не снимок контрактов: контракт m: wire — не словарь',
+    'SnapshotFormatError: peer: not a contracts snapshot: contract m: wire is not a dictionary',
   ],
   [
     'wire null',
     '{"format":"contracts-snapshot/2","contracts":{"m":{"role":"reader","version":"1.0.0","versionField":"contractVersion","legacyVersion":null,"extraFields":"refused","shape":{"kind":"string"},"wire":null,"examples":[]}}}',
-    'SnapshotFormatError: peer: не снимок контрактов: контракт m: wire — не словарь',
+    'SnapshotFormatError: peer: not a contracts snapshot: contract m: wire is not a dictionary',
   ],
   [
-    'wire тип',
+    'wire type',
     '{"format":"contracts-snapshot/2","contracts":{"m":{"role":"reader","version":"1.0.0","versionField":"contractVersion","legacyVersion":null,"extraFields":"refused","shape":{"kind":"string"},"wire":{"q":{"type":"regexp"}},"examples":[]}}}',
-    'SnapshotFormatError: peer: не снимок контрактов: контракт m: wire q: неизвестный тип "regexp"',
+    'SnapshotFormatError: peer: not a contracts snapshot: contract m: wire q: unknown type "regexp"',
   ],
   [
-    'wire значение null',
+    'wire value null',
     '{"format":"contracts-snapshot/2","contracts":{"m":{"role":"reader","version":"1.0.0","versionField":"contractVersion","legacyVersion":null,"extraFields":"refused","shape":{"kind":"string"},"wire":{"q":null},"examples":[]}}}',
-    'SnapshotFormatError: peer: не снимок контрактов: контракт m: wire q: не объект',
+    'SnapshotFormatError: peer: not a contracts snapshot: contract m: wire q: not an object',
   ],
   [
     'examples',
     '{"format":"contracts-snapshot/2","contracts":{"m":{"role":"reader","version":"1.0.0","versionField":"contractVersion","legacyVersion":null,"extraFields":"refused","shape":{"kind":"string"},"wire":{},"examples":{}}}}',
-    'SnapshotFormatError: peer: не снимок контрактов: контракт m: examples — не массив',
+    'SnapshotFormatError: peer: not a contracts snapshot: contract m: examples is not an array',
   ],
   [
-    'контроль: годный',
+    'control: a valid one',
     '{"format":"contracts-snapshot/2","contracts":{"m":{"role":"reader","version":"1.0.0","versionField":"contractVersion","legacyVersion":null,"extraFields":"refused","shape":{"kind":"string"},"wire":{},"examples":[]}}}',
     'ok',
   ],
   [
-    'wire: не объект',
+    'wire: not an object',
     '{"format":"contracts-snapshot/2","contracts":{"m":{"role":"reader","version":"1.0.0","versionField":"contractVersion","legacyVersion":null,"extraFields":"refused","shape":{"kind":"string"},"wire":{"q":"x"},"examples":[]}}}',
-    'SnapshotFormatError: peer: не снимок контрактов: контракт m: wire q: не объект',
+    'SnapshotFormatError: peer: not a contracts snapshot: contract m: wire q: not an object',
   ],
   [
-    'wire: массив',
+    'wire: array',
     '{"format":"contracts-snapshot/2","contracts":{"m":{"role":"reader","version":"1.0.0","versionField":"contractVersion","legacyVersion":null,"extraFields":"refused","shape":{"kind":"string"},"wire":{"q":[]},"examples":[]}}}',
-    'SnapshotFormatError: peer: не снимок контрактов: контракт m: wire q: не объект',
+    'SnapshotFormatError: peer: not a contracts snapshot: contract m: wire q: not an object',
   ],
   [
-    'wire: тип не строка',
+    'wire: type is not a string',
     '{"format":"contracts-snapshot/2","contracts":{"m":{"role":"reader","version":"1.0.0","versionField":"contractVersion","legacyVersion":null,"extraFields":"refused","shape":{"kind":"string"},"wire":{"q":{"type":1}},"examples":[]}}}',
-    'SnapshotFormatError: peer: не снимок контрактов: контракт m: wire q: неизвестный тип 1',
+    'SnapshotFormatError: peer: not a contracts snapshot: contract m: wire q: unknown type 1',
   ],
   [
-    'wire: string без value',
+    'wire: string without value',
     '{"format":"contracts-snapshot/2","contracts":{"m":{"role":"reader","version":"1.0.0","versionField":"contractVersion","legacyVersion":null,"extraFields":"refused","shape":{"kind":"string"},"wire":{"q":{"type":"string"}},"examples":[]}}}',
-    'SnapshotFormatError: peer: не снимок контрактов: контракт m: wire q: значение не того вида для типа string',
+    'SnapshotFormatError: peer: not a contracts snapshot: contract m: wire q: a value of the wrong kind for type string',
   ],
   [
-    'wire: string с числом',
+    'wire: string with a number',
     '{"format":"contracts-snapshot/2","contracts":{"m":{"role":"reader","version":"1.0.0","versionField":"contractVersion","legacyVersion":null,"extraFields":"refused","shape":{"kind":"string"},"wire":{"q":{"type":"string","value":1}},"examples":[]}}}',
-    'SnapshotFormatError: peer: не снимок контрактов: контракт m: wire q: значение не того вида для типа string',
+    'SnapshotFormatError: peer: not a contracts snapshot: contract m: wire q: a value of the wrong kind for type string',
   ],
   [
-    'wire: number строкой',
+    'wire: number as a string',
     '{"format":"contracts-snapshot/2","contracts":{"m":{"role":"reader","version":"1.0.0","versionField":"contractVersion","legacyVersion":null,"extraFields":"refused","shape":{"kind":"string"},"wire":{"q":{"type":"number","value":"1"}},"examples":[]}}}',
-    'SnapshotFormatError: peer: не снимок контрактов: контракт m: wire q: значение не того вида для типа number',
+    'SnapshotFormatError: peer: not a contracts snapshot: contract m: wire q: a value of the wrong kind for type number',
   ],
   [
     'wire: number null',
     '{"format":"contracts-snapshot/2","contracts":{"m":{"role":"reader","version":"1.0.0","versionField":"contractVersion","legacyVersion":null,"extraFields":"refused","shape":{"kind":"string"},"wire":{"q":{"type":"number","value":null}},"examples":[]}}}',
-    'SnapshotFormatError: peer: не снимок контрактов: контракт m: wire q: значение не того вида для типа number',
+    'SnapshotFormatError: peer: not a contracts snapshot: contract m: wire q: a value of the wrong kind for type number',
   ],
   [
-    'wire: boolean строкой',
+    'wire: boolean as a string',
     '{"format":"contracts-snapshot/2","contracts":{"m":{"role":"reader","version":"1.0.0","versionField":"contractVersion","legacyVersion":null,"extraFields":"refused","shape":{"kind":"string"},"wire":{"q":{"type":"boolean","value":"true"}},"examples":[]}}}',
-    'SnapshotFormatError: peer: не снимок контрактов: контракт m: wire q: значение не того вида для типа boolean',
+    'SnapshotFormatError: peer: not a contracts snapshot: contract m: wire q: a value of the wrong kind for type boolean',
   ],
   [
-    'wire: null с value',
+    'wire: null with value',
     '{"format":"contracts-snapshot/2","contracts":{"m":{"role":"reader","version":"1.0.0","versionField":"contractVersion","legacyVersion":null,"extraFields":"refused","shape":{"kind":"string"},"wire":{"q":{"type":"null","value":1}},"examples":[]}}}',
-    'SnapshotFormatError: peer: не снимок контрактов: контракт m: wire q: незнакомые поля value',
+    'SnapshotFormatError: peer: not a contracts snapshot: contract m: wire q: unfamiliar fields value',
   ],
   [
-    'wire: template без value',
+    'wire: template without value',
     '{"format":"contracts-snapshot/2","contracts":{"m":{"role":"reader","version":"1.0.0","versionField":"contractVersion","legacyVersion":null,"extraFields":"refused","shape":{"kind":"string"},"wire":{"q":{"type":"template","arity":1}},"examples":[]}}}',
-    'SnapshotFormatError: peer: не снимок контрактов: контракт m: wire q: значение не того вида для типа template',
+    'SnapshotFormatError: peer: not a contracts snapshot: contract m: wire q: a value of the wrong kind for type template',
   ],
   [
-    'wire: template arity строкой',
+    'wire: template arity as a string',
     '{"format":"contracts-snapshot/2","contracts":{"m":{"role":"reader","version":"1.0.0","versionField":"contractVersion","legacyVersion":null,"extraFields":"refused","shape":{"kind":"string"},"wire":{"q":{"type":"template","arity":"1","value":"k"}},"examples":[]}}}',
-    'SnapshotFormatError: peer: не снимок контрактов: контракт m: wire q: значение не того вида для типа template',
+    'SnapshotFormatError: peer: not a contracts snapshot: contract m: wire q: a value of the wrong kind for type template',
   ],
   [
-    'wire: template arity дробная',
+    'wire: template arity is fractional',
     '{"format":"contracts-snapshot/2","contracts":{"m":{"role":"reader","version":"1.0.0","versionField":"contractVersion","legacyVersion":null,"extraFields":"refused","shape":{"kind":"string"},"wire":{"q":{"type":"template","arity":1.5,"value":"k"}},"examples":[]}}}',
-    'SnapshotFormatError: peer: не снимок контрактов: контракт m: wire q: значение не того вида для типа template',
+    'SnapshotFormatError: peer: not a contracts snapshot: contract m: wire q: a value of the wrong kind for type template',
   ],
   [
-    'wire: template arity отрицательная',
+    'wire: template arity is negative',
     '{"format":"contracts-snapshot/2","contracts":{"m":{"role":"reader","version":"1.0.0","versionField":"contractVersion","legacyVersion":null,"extraFields":"refused","shape":{"kind":"string"},"wire":{"q":{"type":"template","arity":-1,"value":"k"}},"examples":[]}}}',
-    'SnapshotFormatError: peer: не снимок контрактов: контракт m: wire q: значение не того вида для типа template',
+    'SnapshotFormatError: peer: not a contracts snapshot: contract m: wire q: a value of the wrong kind for type template',
   ],
   [
-    'wire: годные значения всех типов',
+    'wire: valid values of all types',
     '{"format":"contracts-snapshot/2","contracts":{"m":{"role":"reader","version":"1.0.0","versionField":"contractVersion","legacyVersion":null,"extraFields":"refused","shape":{"kind":"string"},"wire":{"s":{"type":"string","value":"a"},"n":{"type":"number","value":1},"b":{"type":"boolean","value":false},"z":{"type":"null"},"t":{"type":"template","arity":0,"value":"k"}},"examples":[]}}}',
     'ok',
   ],
@@ -418,14 +426,14 @@ const outcome = (text: string): string => {
   }
 };
 
-describe('parseSnapshot: точные отказы', () => {
-  it.each(SHAPES)('форма: %s', (_name, shape, expected) => {
+describe('parseSnapshot: exact rejections', () => {
+  it.each(SHAPES)('shape: %s', (_name, shape, expected) => {
     expect(
       outcome(JSON.stringify({ format: 'contracts-snapshot/2', contracts: { m: { ...ENTRY, shape } } })),
     ).toBe(expected);
   });
 
-  it.each(DOCUMENTS)('документ: %s', (_name, text, expected) => {
+  it.each(DOCUMENTS)('document: %s', (_name, text, expected) => {
     expect(outcome(text)).toBe(expected);
   });
 });

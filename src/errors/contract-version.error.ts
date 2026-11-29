@@ -1,10 +1,10 @@
 import { shownValue } from '../runtime/shown-value';
 
 /**
- * Версия в payload не позволяет его читать: нет поля версии (и не задана
- * прежняя версия для старых писателей), версия не разобрана или мажор чужой.
- * Чужой мажор — отказ, а не «попробуем»: форма через мажор несовместима по
- * определению, и терпимое чтение превратило бы её в тихую порчу данных.
+ * The version in the payload does not allow reading it: there is no version field (and no
+ * previous version is set for old writers), the version is not parsed or the major is foreign.
+ * A foreign major is a rejection, not "let us try": the shape across a major is incompatible by
+ * definition, and tolerant reading would turn it into silent data corruption.
  */
 export class ContractVersionError extends Error {
   public override readonly name = 'ContractVersionError';
@@ -17,10 +17,10 @@ export class ContractVersionError extends Error {
   ) {
     super(
       reason === 'missing'
-        ? `${contract}: в payload нет версии контракта (ожидалась ${expected})`
+        ? `${contract}: the payload has no contract version (expected ${expected})`
         : reason === 'malformed'
-          ? `${contract}: версия контракта не разобрана: ${shownValue(received)} (ожидалась ${expected})`
-          : `${contract}: версия ${String(received)} — чужой мажор, читатель понимает ${expected}`,
+          ? `${contract}: the contract version is not parsed: ${shownValue(received)} (expected ${expected})`
+          : `${contract}: version ${String(received)} is a foreign major, the reader understands ${expected}`,
     );
   }
 }

@@ -1,6 +1,6 @@
 import { describeThrown } from './describe-thrown';
 
-/** Путь отклонения Standard Schema (`['meta', { key: 'httpCode' }]`) строкой `meta.httpCode`. */
+/** A Standard Schema issue path (`['meta', { key: 'httpCode' }]`) as the string `meta.httpCode`. */
 export function issuePath(
   path: ReadonlyArray<PropertyKey | { readonly key: PropertyKey }> | undefined,
 ): string {

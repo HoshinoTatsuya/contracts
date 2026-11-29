@@ -1,4 +1,4 @@
-/** Разобранная версия контракта. */
+/** A parsed contract version. */
 export interface ParsedVersion {
   readonly major: number;
   readonly minor: number;

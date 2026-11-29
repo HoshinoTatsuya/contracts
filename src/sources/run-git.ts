@@ -4,9 +4,9 @@ import { PeerSnapshotUnavailableError } from '../errors/peer-snapshot-unavailabl
 import { gitEnvironment } from './git-environment';
 
 /**
- * Вызов git без оболочки и без интерактива (`gitEnvironment`) и с потолком
- * времени. Любой
- * ненулевой код — `PeerSnapshotUnavailableError` с текстом git.
+ * A git call without a shell and without interaction (`gitEnvironment`) and with a time
+ * ceiling. Any
+ * non-zero code is a `PeerSnapshotUnavailableError` with the git text.
  */
 export function runGit(
   args: readonly string[],
@@ -24,7 +24,7 @@ export function runGit(
   if (run.status !== 0) {
     throw new PeerSnapshotUnavailableError(
       options.source,
-      `git ${args.join(' ')} завершился с кодом ${String(run.status ?? run.signal)}: ${run.stderr.toString('utf8').trim()}`,
+      `git ${args.join(' ')} exited with code ${String(run.status ?? run.signal)}: ${run.stderr.toString('utf8').trim()}`,
     );
   }
   return run.stdout;

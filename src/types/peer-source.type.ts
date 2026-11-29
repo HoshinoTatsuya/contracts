@@ -1,12 +1,12 @@
 /**
- * Откуда взять снимок ДРУГОЙ стороны. Не добыли — отказ проверки, а не пропуск.
+ * Where to get the OTHER side's snapshot. Not obtained is a check rejection, not a skip.
  *
- * - `file` — файл снимка или каталог с `contracts.snapshot.json`;
- * - `git` — `git show <ref>:<path>` в локальном клоне (ветка по умолчанию на
- *   момент последнего fetch — `refs/remotes/origin/HEAD`, а не рабочее дерево);
- * - `clone` — `git fetch --depth 1 <url> <ref>` во временный каталог;
- * - `deployed` — запись о развёрнутой ревизии другой стороны
- *   (`recordDeployed`) плюс её репозиторий (локальный путь или URL).
+ * - `file`: a snapshot file or a directory with `contracts.snapshot.json`;
+ * - `git`: `git show <ref>:<path>` in a local clone (the default branch as of
+ *   the last fetch is `refs/remotes/origin/HEAD`, not the working tree);
+ * - `clone`: `git fetch --depth 1 <url> <ref>` into a temporary directory;
+ * - `deployed`: a record of the other side's deployed revision
+ *   (`recordDeployed`) plus its repository (a local path or a URL).
  */
 export type PeerSource =
   | { readonly kind: 'file'; readonly path: string }

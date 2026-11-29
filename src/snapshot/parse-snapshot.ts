@@ -9,9 +9,9 @@ import { assertShape } from './assert-shape';
 import { assertWireValue } from './assert-wire-value';
 
 /**
- * Текст снимка → документ, с проверкой формата целиком: поле `format`, роли,
- * версии, формы, значения на проводе. Форматирование текста (отступы, порядок
- * ключей, переносы, которые внёс форматтер репозитория) на результат не влияет.
+ * Snapshot text → a document, with a check of the whole format: the `format` field, roles,
+ * versions, shapes, wire values. Text formatting (indentation, key order,
+ * line breaks added by the repository formatter) does not affect the result.
  */
 export function parseSnapshot(text: string, source: string): SnapshotDocument {
   let raw: unknown;
@@ -20,7 +20,7 @@ export function parseSnapshot(text: string, source: string): SnapshotDocument {
   } catch (error) {
     throw new SnapshotFormatError(
       source,
-      `не JSON (${error instanceof Error ? error.message : String(error)})`,
+      `not JSON (${error instanceof Error ? error.message : String(error)})`,
     );
   }
   const document = raw as { format?: unknown; contracts?: unknown } | null;
@@ -37,10 +37,10 @@ export function parseSnapshot(text: string, source: string): SnapshotDocument {
     throw new SnapshotFormatError(
       source,
       typeof document !== 'object' || document === null || Array.isArray(document)
-        ? `документ — не объект, а ${Array.isArray(document) ? 'массив' : document === null ? 'null' : typeof document}`
+        ? `the document is not an object but ${Array.isArray(document) ? 'an array' : document === null ? 'null' : typeof document}`
         : generation === 1
-          ? 'снимок формата /1 (библиотека до 0.2.0): он не отличал z.unknown() от потерянной семантики (coerce, transform) и не нёс политику записи — пересоберите снимок этой стороны библиотекой 0.2.0 или новее'
-          : `поле format ${JSON.stringify(format)}, ожидалось ${JSON.stringify(CONTRACT_FORMAT.SNAPSHOT)}`,
+          ? "a snapshot of format /1 (library before 0.2.0): it did not tell z.unknown() from lost semantics (coerce, transform) and did not carry the writer policy; rebuild this side's snapshot with library 0.2.0 or newer"
+          : `format field ${JSON.stringify(format)}, expected ${JSON.stringify(CONTRACT_FORMAT.SNAPSHOT)}`,
     );
   }
   if (
@@ -48,16 +48,16 @@ export function parseSnapshot(text: string, source: string): SnapshotDocument {
     document.contracts === null ||
     Array.isArray(document.contracts)
   ) {
-    throw new SnapshotFormatError(source, 'нет словаря contracts');
+    throw new SnapshotFormatError(source, 'no contracts dictionary');
   }
   const contracts: Record<string, ContractSnapshot> = {};
   for (const [name, value] of Object.entries(document.contracts as Record<string, unknown>)) {
     const entry = value as Partial<Record<keyof ContractSnapshot, unknown>> | null;
     const fail = (detail: string): never => {
-      throw new SnapshotFormatError(source, `контракт ${name}: ${detail}`);
+      throw new SnapshotFormatError(source, `contract ${name}: ${detail}`);
     };
     if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
-      return fail('запись не объект');
+      return fail('the entry is not an object');
     }
     const known = [
       'role',
@@ -71,36 +71,36 @@ export function parseSnapshot(text: string, source: string): SnapshotDocument {
     ];
     const extra = Object.keys(entry).filter((key) => !known.includes(key));
     if (extra.length > 0) {
-      fail(`незнакомые ключи записи: ${extra.join(', ')}`);
+      fail(`unfamiliar entry keys: ${extra.join(', ')}`);
     }
     if (entry.role !== 'writer' && entry.role !== 'reader' && entry.role !== 'both') {
-      fail(`неизвестная роль ${JSON.stringify(entry.role)}`);
+      fail(`unknown role ${JSON.stringify(entry.role)}`);
     }
     if (parseVersion(entry.version) === null) {
-      fail(`версия не разобрана: ${JSON.stringify(entry.version)}`);
+      fail(`version is not parsed: ${JSON.stringify(entry.version)}`);
     }
     if (entry.versionField !== null && typeof entry.versionField !== 'string') {
-      fail('versionField — не строка и не null');
+      fail('versionField is neither a string nor null');
     }
     if (entry.legacyVersion !== null && parseVersion(entry.legacyVersion) === null) {
-      fail(`legacyVersion — не версия и не null: ${JSON.stringify(entry.legacyVersion)}`);
+      fail(`legacyVersion is neither a version nor null: ${JSON.stringify(entry.legacyVersion)}`);
     }
     if (
       entry.extraFields !== 'refused' &&
       entry.extraFields !== 'kept' &&
       entry.extraFields !== 'unchecked'
     ) {
-      fail(`неизвестная политика записи extraFields ${JSON.stringify(entry.extraFields)}`);
+      fail(`unknown writer policy extraFields ${JSON.stringify(entry.extraFields)}`);
     }
-    assertShape(entry.shape, `${source}: контракт ${name}`, '');
+    assertShape(entry.shape, `${source}: contract ${name}`, '');
     if (typeof entry.wire !== 'object' || entry.wire === null || Array.isArray(entry.wire)) {
-      fail('wire — не словарь');
+      fail('wire is not a dictionary');
     }
     for (const [path, wire] of Object.entries(entry.wire as Record<string, unknown>)) {
       assertWireValue(wire, (detail) => fail(`wire ${path}: ${detail}`));
     }
     if (!Array.isArray(entry.examples)) {
-      fail('examples — не массив');
+      fail('examples is not an array');
     }
     setOwn(contracts, name, entry as unknown as ContractSnapshot);
   }

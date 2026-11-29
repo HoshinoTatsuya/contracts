@@ -1,4 +1,4 @@
-/** Ввод-вывод CLI: потоки и рабочий каталог (в спеках — подменяются). */
+/** CLI input/output: the streams and the working directory (replaced in specs). */
 export interface CliIo {
   readonly cwd: string;
   readonly stdout: (text: string) => void;

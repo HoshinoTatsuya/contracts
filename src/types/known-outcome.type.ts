@@ -1,9 +1,9 @@
 import type { Verdict } from './verdict.type';
 
 /**
- * Вердикт после известных расхождений: `verdict` — без допущенных нарушений,
- * `stale` — записи, которым нарушение больше не соответствует (устарели —
- * убрать), `unexplained` — записи без внятной причины.
+ * The verdict after known divergences: `verdict` is without the allowed violations,
+ * `stale` are entries that no violation corresponds to any more (stale, to be
+ * removed), `unexplained` are entries without a clear reason.
  */
 export interface KnownOutcome {
   readonly verdict: Verdict;

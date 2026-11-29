@@ -1,8 +1,8 @@
 /**
- * Шаблон строки в снимке — литерал `/источник/флаги`: флаги (`i`, `m`, `s`,
- * `u`, `v`, `y`) меняют, что шаблон принимает, и без них `/^a$/i` и `/^a$/`
- * были бы одной записью. `g` и `d` на результат `test` с нулевого
- * `lastIndex` не влияют и в запись не попадают; порядок флагов — алфавитный.
+ * A string pattern in the snapshot is a `/source/flags` literal: the flags (`i`, `m`, `s`,
+ * `u`, `v`, `y`) change what the pattern accepts, and without them `/^a$/i` and `/^a$/`
+ * would be one record. `g` and `d` do not affect the result of `test` from a zero
+ * `lastIndex` and do not go into the record; the flag order is alphabetical.
  */
 export function patternLiteral(source: string, flags: string): string {
   return `/${source}/${[...flags]

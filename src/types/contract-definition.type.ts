@@ -1,35 +1,35 @@
 import type { ContractObserver } from './contract-observer.type';
 
-/** Описание контракта для `defineContract`. */
+/** A contract description for `defineContract`. */
 export interface ContractDefinition<S, W> {
-  /** Имя контракта: ключ в снимке, по нему сверяются стороны. */
+  /** The contract name: the key in the snapshot, the sides are compared by it. */
   readonly name: string;
-  /** `MAJOR.MINOR[.PATCH]`. Мажор — граница отказа читателя. */
+  /** `MAJOR.MINOR[.PATCH]`. The major is the reader rejection boundary. */
   readonly version: string;
-  /** Схема Zod 4 формы payload (без поля версии). */
+  /** A Zod 4 schema of the payload shape (without the version field). */
   readonly schema: S;
   /**
-   * Значения на проводе: имя очереди, ключи Redis (строкой или построителем
-   * `(id) => \`…${id}\``), маршруты, потолки. Попадают в снимок и сверяются со
-   * второй стороной.
+   * Wire values: a queue name, Redis keys (as a string or as a builder
+   * `(id) => \`…${id}\``), routes, ceilings. They go into the snapshot and are compared with
+   * the other side.
    */
   readonly wire?: W;
-  /** Поле версии в payload; `null` — версия не едет (по умолчанию `contractVersion`). */
+  /** The version field in the payload; `null` means the version does not travel (default `contractVersion`). */
   readonly versionField?: string | null;
   /**
-   * Неизвестные поля при чтении: `strip` — выбросить (по умолчанию), `keep` —
-   * сохранить в результате (сервис, который пересылает или сохраняет payload,
-   * не теряет полей нового писателя). Так или иначе о них сообщает
-   * `observer.unknownFields`. Писатель при `strip` не вправе класть поле вне
-   * контракта.
+   * Unknown fields when reading: `strip` drops them (the default), `keep`
+   * keeps them in the result (a service that forwards or stores the payload
+   * does not lose the new writer's fields). Either way they are reported by
+   * `observer.unknownFields`. With `strip` the writer may not put a field outside
+   * the contract.
    */
   readonly unknownFields?: 'strip' | 'keep';
   /**
-   * Версия, которой считать payload без поля версии, — для писателей, чья
-   * выкатка была до введения версии. Не задана — такой payload отвергается.
+   * The version to assume for a payload without a version field, for writers whose
+   * rollout happened before the version was introduced. Not set: such a payload is rejected.
    */
   readonly legacyVersion?: string;
-  /** Образцы payload (без поля версии): проверяются схемой при объявлении и едут в снимок. */
+  /** Payload examples (without the version field): checked by the schema at declaration and go into the snapshot. */
   readonly examples?: readonly unknown[];
   readonly observer?: ContractObserver;
 }

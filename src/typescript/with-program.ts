@@ -5,8 +5,8 @@ import { createProgram } from './create-program';
 import { programEntry } from './program-entry';
 
 /**
- * Выполнить разбор на переданной программе или на своей — собранной по
- * одному файлу и освобождённой после (у TS 7 это процесс компилятора).
+ * Run parsing on the passed program or on our own one, built for
+ * one file and released afterwards (in TS 7 it is a compiler process).
  */
 export function withProgram<T>(
   input: {

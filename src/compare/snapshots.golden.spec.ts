@@ -3,9 +3,9 @@ import { checkEvolution } from './check-evolution';
 import { compareSnapshots } from './compare-snapshots';
 
 /**
- * «Золотая» таблица: точный итог (код, путь, ТЕКСТ) на каждый случай. Ожидания записаны
- * генератором с собранного пакета и прочитаны глазами; изменение поведения или текста находки
- * обязано менять эту таблицу осознанно.
+ * A "golden" table: the exact outcome (code, path, TEXT) for every case. The expectations were written
+ * by a generator from the built package and read by eye; a change of behaviour or of a finding text
+ * must change this table deliberately.
  */
 
 interface Expected {
@@ -16,7 +16,7 @@ interface Expected {
 }
 const CASES: ReadonlyArray<readonly [string, () => Verdict, Expected]> = [
   [
-    'контракт только у одной стороны',
+    'a contract on one side only',
     () =>
       compareSnapshots(
         {
@@ -43,13 +43,13 @@ const CASES: ReadonlyArray<readonly [string, () => Verdict, Expected]> = [
       ),
     {
       ok: false,
-      violations: ['contract-missing  — контракт есть здесь, нет у другой стороны'],
+      violations: ['contract-missing  — the contract exists here, not on the other side'],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'контракт только у другой стороны',
+    'a contract on the other side only',
     () =>
       compareSnapshots(
         { format: 'contracts-snapshot/2', contracts: {} },
@@ -76,13 +76,13 @@ const CASES: ReadonlyArray<readonly [string, () => Verdict, Expected]> = [
       ),
     {
       ok: false,
-      violations: ['contract-missing  — контракт есть у другой стороны, нет здесь'],
+      violations: ['contract-missing  — the contract exists on the other side, not here'],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'разные мажоры',
+    'different majors',
     () =>
       compareSnapshots(
         {
@@ -128,14 +128,14 @@ const CASES: ReadonlyArray<readonly [string, () => Verdict, Expected]> = [
     {
       ok: false,
       violations: [
-        'major-mismatch  — мажор здесь 1.0.0, у другой стороны 2.0.0: читатель отвергнет каждое сообщение',
+        'major-mismatch  — major here 1.0.0, on the other side 2.0.0: the reader will reject every message',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'обе стороны только читают',
+    'both sides only read',
     () =>
       compareSnapshots(
         {
@@ -181,14 +181,14 @@ const CASES: ReadonlyArray<readonly [string, () => Verdict, Expected]> = [
     {
       ok: false,
       violations: [
-        'roles-mismatch  — роль здесь «reader», у другой стороны «reader»: никто не пишет то, что читает другая сторона',
+        'roles-mismatch  — role here "reader", on the other side "reader": nobody writes what the other side reads',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'обе пишут и читают, поле версии разное',
+    'both write and read, the version field differs',
     () =>
       compareSnapshots(
         {
@@ -234,15 +234,15 @@ const CASES: ReadonlyArray<readonly [string, () => Verdict, Expected]> = [
     {
       ok: false,
       violations: [
-        'version-field-mismatch  — здесь пишет → у другой стороны читает: поле версии у писателя "contractVersion", читатель ищет "v": читатель не найдёт версию',
-        'version-field-mismatch  — у другой стороны пишет → здесь читает: поле версии у писателя "v", читатель ищет "contractVersion": читатель не найдёт версию',
+        'version-field-mismatch  — writer here → reader on the other side: the writer version field is "contractVersion", the reader looks for "v": the reader will not find the version',
+        'version-field-mismatch  — writer on the other side → reader here: the writer version field is "v", the reader looks for "contractVersion": the reader will not find the version',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'другая сторона пишет без версии, здесь legacyVersion',
+    'the other side writes without a version, legacyVersion here',
     () =>
       compareSnapshots(
         {
@@ -290,12 +290,12 @@ const CASES: ReadonlyArray<readonly [string, () => Verdict, Expected]> = [
       violations: [],
       unproven: [],
       notes: [
-        'version-field-mismatch  — у другой стороны пишет → здесь читает: поле версии у писателя null, читатель ищет "contractVersion": payload прочитается как legacyVersion 1.0.0',
+        'version-field-mismatch  — writer on the other side → reader here: the writer version field is null, the reader looks for "contractVersion": the payload will be read as legacyVersion 1.0.0',
       ],
     },
   ],
   [
-    'зеркало: версия, поле версии, legacyVersion, политика, форма, wire',
+    'mirror: version, version field, legacyVersion, policy, shape, wire',
     () =>
       compareSnapshots(
         {
@@ -337,19 +337,19 @@ const CASES: ReadonlyArray<readonly [string, () => Verdict, Expected]> = [
     {
       ok: false,
       violations: [
-        'mirror-difference  — legacyVersion здесь null, у другой стороны "1.0.0"',
-        'mirror-difference  — версия здесь "1.0.0", у другой стороны "1.1.0"',
-        'mirror-difference  — политика записи extraFields здесь "refused", у другой стороны "kept"',
-        'mirror-difference a — «a»: поле есть здесь, нет у другой стороны',
-        'version-field-mismatch  — поле версии здесь "contractVersion", у другой стороны "v"',
-        'wire-constant-changed wire:q — значения на проводе: wire «q»: здесь "a", у другой стороны "b"',
+        'mirror-difference  — legacyVersion here null, on the other side "1.0.0"',
+        'mirror-difference  — version here "1.0.0", on the other side "1.1.0"',
+        'mirror-difference  — writer policy extraFields here "refused", on the other side "kept"',
+        'mirror-difference a — "a": the field exists here, not on the other side',
+        'version-field-mismatch  — version field here "contractVersion", on the other side "v"',
+        'wire-constant-changed wire:q — wire values: wire "q": here "a", on the other side "b"',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'подписи сторон',
+    'side labels',
     () =>
       compareSnapshots(
         {
@@ -372,12 +372,17 @@ const CASES: ReadonlyArray<readonly [string, () => Verdict, Expected]> = [
           },
         },
         { format: 'contracts-snapshot/2', contracts: {} },
-        { labels: ['мы', 'они'] },
+        { labels: ['us', 'them'] },
       ),
-    { ok: false, violations: ['contract-missing  — контракт есть мы, нет они'], unproven: [], notes: [] },
+    {
+      ok: false,
+      violations: ['contract-missing  — the contract exists us, not them'],
+      unproven: [],
+      notes: [],
+    },
   ],
   [
-    'only с пробелами выбирает контракт',
+    'only with spaces selects the contract',
     () =>
       compareSnapshots(
         {
@@ -433,14 +438,14 @@ const CASES: ReadonlyArray<readonly [string, () => Verdict, Expected]> = [
     {
       ok: false,
       violations: [
-        'type-changed  — здесь пишет → у другой стороны читает: корень: писатель шлёт объект {a, contractVersion}, читатель ждёт строка',
+        'type-changed  — writer here → reader on the other side: root: the writer sends object {a, contractVersion}, the reader expects string',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'образец писателя против формы читателя',
+    'writer example against the reader shape',
     () =>
       compareSnapshots(
         {
@@ -486,14 +491,14 @@ const CASES: ReadonlyArray<readonly [string, () => Verdict, Expected]> = [
     {
       ok: false,
       violations: [
-        'example-rejected a — здесь пишет → у другой стороны читает: образец #1 писателя читатель не примет — «a»: ожидалось строка, пришло 1',
+        'example-rejected a — writer here → reader on the other side: the reader will not accept writer example #1: "a": expected string, got 1',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'другая сторона пишет: образец и форма',
+    'the other side writes: example and shape',
     () =>
       compareSnapshots(
         {
@@ -539,15 +544,15 @@ const CASES: ReadonlyArray<readonly [string, () => Verdict, Expected]> = [
     {
       ok: false,
       violations: [
-        'example-rejected a — у другой стороны пишет → здесь читает: образец #1 писателя читатель не примет — «a»: ожидалось число, пришло "x"',
-        'type-changed a — у другой стороны пишет → здесь читает: «a»: писатель шлёт строка, читатель ждёт число',
+        'example-rejected a — writer on the other side → reader here: the reader will not accept writer example #1: "a": expected number, got "x"',
+        'type-changed a — writer on the other side → reader here: "a": the writer sends string, the reader expects number',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'новый и удалённый контракт',
+    'a new and a removed contract',
     () =>
       checkEvolution(
         {
@@ -591,13 +596,15 @@ const CASES: ReadonlyArray<readonly [string, () => Verdict, Expected]> = [
       ),
     {
       ok: false,
-      violations: ['contract-missing  — контракт удалён, а другая сторона может быть ещё на прежней версии'],
+      violations: [
+        'contract-missing  — the contract is removed, but the other side may still be on the previous version',
+      ],
       unproven: [],
-      notes: ['contract-missing  — новый контракт'],
+      notes: ['contract-missing  — new contract'],
     },
   ],
   [
-    'версия снизилась',
+    'the version went down',
     () =>
       checkEvolution(
         {
@@ -641,13 +648,13 @@ const CASES: ReadonlyArray<readonly [string, () => Verdict, Expected]> = [
       ),
     {
       ok: false,
-      violations: ['version-decreased  — версия снизилась: 1.2.0 → 1.1.0'],
+      violations: ['version-decreased  — the version went down: 1.2.0 → 1.1.0'],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'мажор поднят',
+    'the major is bumped',
     () =>
       checkEvolution(
         {
@@ -689,11 +696,13 @@ const CASES: ReadonlyArray<readonly [string, () => Verdict, Expected]> = [
       ok: true,
       violations: [],
       unproven: [],
-      notes: ['major-mismatch  — мажор поднят 1.0.0 → 2.0.0: читатели прежнего мажора отвергнут сообщения'],
+      notes: [
+        'major-mismatch  — the major is bumped 1.0.0 → 2.0.0: readers of the previous major will reject the messages',
+      ],
     },
   ],
   [
-    'поле версии сменилось без мажора',
+    'the version field changed without a major',
     () =>
       checkEvolution(
         {
@@ -737,13 +746,15 @@ const CASES: ReadonlyArray<readonly [string, () => Verdict, Expected]> = [
       ),
     {
       ok: false,
-      violations: ['version-field-mismatch  — поле версии сменилось без мажора: "contractVersion" → "v"'],
+      violations: [
+        'version-field-mismatch  — the version field changed without a major: "contractVersion" → "v"',
+      ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'политика и legacyVersion изменились без версии',
+    'policy and legacyVersion changed without a version',
     () =>
       checkEvolution(
         {
@@ -788,14 +799,14 @@ const CASES: ReadonlyArray<readonly [string, () => Verdict, Expected]> = [
     {
       ok: false,
       violations: [
-        'version-not-bumped  — форма, значения на проводе или политика изменились, а версия та же (1.0.0 → 1.0.0)',
+        'version-not-bumped  — the shape, wire values or policy changed, but the version is the same (1.0.0 → 1.0.0)',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'legacyVersion изменился без версии',
+    'legacyVersion changed without a version',
     () =>
       checkEvolution(
         {
@@ -840,14 +851,14 @@ const CASES: ReadonlyArray<readonly [string, () => Verdict, Expected]> = [
     {
       ok: false,
       violations: [
-        'version-not-bumped  — форма, значения на проводе или политика изменились, а версия та же (1.0.0 → 1.0.0)',
+        'version-not-bumped  — the shape, wire values or policy changed, but the version is the same (1.0.0 → 1.0.0)',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'wire изменился без версии',
+    'wire changed without a version',
     () =>
       checkEvolution(
         {
@@ -892,15 +903,15 @@ const CASES: ReadonlyArray<readonly [string, () => Verdict, Expected]> = [
     {
       ok: false,
       violations: [
-        'version-not-bumped  — форма, значения на проводе или политика изменились, а версия та же (1.0.0 → 1.0.0)',
-        'wire-constant-changed wire:q — значения на проводе: wire «q»: в новой версии "b", в прежней "a"',
+        'version-not-bumped  — the shape, wire values or policy changed, but the version is the same (1.0.0 → 1.0.0)',
+        'wire-constant-changed wire:q — wire values: wire "q": in the new version "b", in the previous one "a"',
       ],
       unproven: [],
       notes: [],
     },
   ],
   [
-    'обе роли: новое обязательное поле и образцы',
+    'both roles: a new required field and examples',
     () =>
       checkEvolution(
         {
@@ -948,17 +959,17 @@ const CASES: ReadonlyArray<readonly [string, () => Verdict, Expected]> = [
     {
       ok: false,
       violations: [
-        'example-rejected b — прежняя версия пишет → новая читает: образец #1 писателя читатель не примет — «b»: нет обязательного поля',
-        'field-required-missing b — прежняя версия пишет → новая читает: «b»: читатель требует поле, а писатель его не кладёт',
+        'example-rejected b — writer in the previous version → reader in the new one: the reader will not accept writer example #1: "b": a required field is missing',
+        'field-required-missing b — writer in the previous version → reader in the new one: "b": the reader requires the field, but the writer does not put it',
       ],
       unproven: [],
       notes: [
-        'field-unread b — новая версия пишет → прежняя читает: «b»: писатель кладёт поле, которого читатель не знает, — оно будет молча выброшено',
+        'field-unread b — writer in the new version → reader in the previous one: "b": the writer puts a field that the reader does not know; it will be silently dropped',
       ],
     },
   ],
   [
-    'версия не разбирается — сравнение строкой',
+    'the version does not parse: comparison as a string',
     () =>
       checkEvolution(
         {
@@ -999,8 +1010,8 @@ const CASES: ReadonlyArray<readonly [string, () => Verdict, Expected]> = [
     {
       ok: false,
       violations: [
-        'type-changed  — новая версия пишет → прежняя читает: корень: писатель шлёт строка, читатель ждёт объект {a}',
-        'version-not-bumped  — форма, значения на проводе или политика изменились, а версия та же (x → x)',
+        'type-changed  — writer in the new version → reader in the previous one: root: the writer sends string, the reader expects object {a}',
+        'version-not-bumped  — the shape, wire values or policy changed, but the version is the same (x → x)',
       ],
       unproven: [],
       notes: [],
@@ -1008,7 +1019,7 @@ const CASES: ReadonlyArray<readonly [string, () => Verdict, Expected]> = [
   ],
 ];
 
-describe('compareSnapshots и checkEvolution: точные находки', () => {
+describe('compareSnapshots and checkEvolution: exact findings', () => {
   it.each(CASES)('%s', (_name, run, expected) => {
     const verdict = run();
     const line = (finding: { code: string; path: string; message: string }): string =>

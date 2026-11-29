@@ -1,11 +1,11 @@
 import { stableJson } from './stable-json';
 
 /**
- * Ключ формы для сравнения «одинаковы ли»: каноническая запись без текста
- * причин непрозрачных узлов (`reason`). Причина — пояснение для человека: её
- * формулировка меняется от версии библиотеки и zod (`stringbool` в zod/v4 3.25
- * и в 4.x), а приём от этого не меняется — иначе правка текста давала бы
- * «форма изменилась, а версия та же» и ложное «не доказано».
+ * A shape key for the "are they the same" comparison: the canonical record without the reason
+ * texts of opaque nodes (`reason`). A reason is an explanation for humans: its
+ * wording changes between versions of the library and of zod (`stringbool` in zod/v4 3.25
+ * and in 4.x), while acceptance does not change; otherwise a text edit would give
+ * "the shape changed, but the version is the same" and a false "not proven".
  */
 export function shapeKey(shape: unknown): string {
   const strip = (value: unknown): unknown => {

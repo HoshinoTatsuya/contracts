@@ -1,8 +1,8 @@
 /**
- * Чего нет у объекта компилятора: имя — в объекте или его прототипе (у TS 7
- * методы бывают геттерами прототипа), значение нужного вида. Отказ называет
- * каждое недостающее имя с владельцем — `Checker.getTypeAtLocation`, а не
- * «что-то не так».
+ * What a compiler object lacks: the name in the object or its prototype (in TS 7
+ * methods may be prototype getters), a value of the required kind. The rejection names
+ * every missing name with its owner, `Checker.getTypeAtLocation`, not
+ * "something is wrong".
  */
 export function missingMembers(
   owner: unknown,

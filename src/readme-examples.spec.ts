@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 const ROOT = join(__dirname, '..');
 
-/** Блоки ```ts README: первая строка — `// examples/<файл>.ts`, остальное — дословный кусок этого файла. */
+/** README ```ts blocks: the first line is `// examples/<file>.ts`, the rest is a verbatim piece of that file. */
 const blocks = (readme: string): Array<{ readonly label: string; readonly body: string }> =>
   [...readFileSync(join(ROOT, readme), 'utf8').matchAll(/```ts\n([\s\S]*?)```/g)].map((match) => {
     const [label = '', ...rest] = (match[1] ?? '').split('\n');
@@ -11,28 +11,28 @@ const blocks = (readme: string): Array<{ readonly label: string; readonly body: 
   });
 
 /**
- * Код TypeScript в README — только файлы из examples/: их проверяет typecheck
- * против настоящего API и матрица потребителей против собранного пакета.
- * Блок, которого нет в примерах, мог бы разойтись с API незаметно.
+ * TypeScript code in the README is only files from examples/: typecheck checks them
+ * against the real API and the consumer matrix against the built package.
+ * A block that is not in the examples could drift from the API unnoticed.
  */
-describe.each(['README.md', 'README.ru.md'])('%s цитирует examples/', (readme) => {
+describe.each(['README.md', 'README.ru.md'])('%s quotes examples/', (readme) => {
   const found = blocks(readme);
 
-  it('блоков не меньше числа файлов примеров (выборка не выродилась)', () => {
+  it('there are no fewer blocks than example files (the sample did not degenerate)', () => {
     const files = readdirSync(join(ROOT, 'examples')).filter((file) => file.endsWith('.ts'));
     expect(files.length).toBeGreaterThanOrEqual(5);
     expect(found.length).toBeGreaterThanOrEqual(files.length);
   });
 
-  it('каждый блок назван файлом примера и дословно в нём есть', () => {
+  it('every block is named by an example file and is present in it verbatim', () => {
     const problems = found.flatMap(({ label, body }) => {
       const file = /^\/\/ (examples\/[a-z.-]+\.ts)$/.exec(label)?.[1];
       if (file === undefined || !existsSync(join(ROOT, file))) {
-        return [`блок без файла примера: ${label}`];
+        return [`a block without an example file: ${label}`];
       }
       return body !== '' && readFileSync(join(ROOT, file), 'utf8').includes(body)
         ? []
-        : [`${file}: текст блока расходится с файлом`];
+        : [`${file}: the block text diverges from the file`];
     });
     expect(problems).toEqual([]);
   });

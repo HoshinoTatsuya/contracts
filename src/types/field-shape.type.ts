@@ -1,12 +1,12 @@
 import type { Shape } from './shape.type';
 
 /**
- * Поле объекта в снимке: форма значения и может ли поле отсутствовать на
- * проводе. `optional` — схема принимает отсутствие поля (так понимает его
- * читатель). `undefinedAccepted` — отсутствие схема отвергает, а явное
- * `undefined` принимает (`z.unknown()` с zod 4.4): писатель с такой схемой
- * вправе положить `undefined`, и по JSON поле пропадёт — для писателя поле
- * необязательно, для читателя обязательно.
+ * An object field in the snapshot: the value shape and whether the field may be absent on
+ * the wire. `optional` means the schema accepts the absence of the field (this is how the
+ * reader understands it). `undefinedAccepted` means the schema rejects absence but accepts an explicit
+ * `undefined` (`z.unknown()` with zod 4.4): a writer with such a schema
+ * may put `undefined`, and over JSON the field disappears: for the writer the field
+ * is optional, for the reader it is required.
  */
 export interface FieldShape {
   readonly optional: boolean;

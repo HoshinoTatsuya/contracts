@@ -10,12 +10,12 @@ import { createSnapshot } from '../snapshot/create-snapshot';
 import { serializeSnapshot } from '../snapshot/serialize-snapshot';
 
 /**
- * Гейт — тонкая обёртка, регистрирующая describe/it в спеке ПРОЕКТА.
- * Проверяется ИСХОДНИК (не собранный dist: правка исходника иначе не
- * проверялась бы ничем до сборки) настоящим jest на проекте-фикстуре: что
- * зелёное проходит, что каждое расхождение роняет РОВНО свою проверку и что
- * `CONTRACTS_UPDATE=1` переписывает снимок. Логику проверок отдельно и в
- * процессе проверяет `gate-checks.spec.ts`.
+ * The gate is a thin wrapper that registers describe/it in the PROJECT spec.
+ * The SOURCE is checked (not the built dist: otherwise a source edit would not be
+ * checked by anything before the build) with real jest on a fixture project: that
+ * green passes, that every divergence fails EXACTLY its own check and that
+ * `CONTRACTS_UPDATE=1` rewrites the snapshot. The check logic is checked separately and in
+ * process by `gate-checks.spec.ts`.
  */
 const PACKAGE = join(__dirname, '..', '..');
 const SOURCE = join(PACKAGE, 'src');
@@ -29,15 +29,15 @@ const { contractsGate } = require(${JSON.stringify(join(SOURCE, 'jest', 'index.t
 const { defineContract, createSnapshot } = require(${JSON.stringify(join(SOURCE, 'index.ts'))});
 const { z } = require(${JSON.stringify(require.resolve('zod'))});
 let id = z.string();
-if (process.env.REFINE === '1') id = id.refine((value) => value !== 'forbidden', 'запрещённый id');
+if (process.env.REFINE === '1') id = id.refine((value) => value !== 'forbidden', 'forbidden id');
 const shape = { id, hosts: z.array(z.string()) };
 if (process.env.EXTRA === '1') shape.trace = z.string();
 const task = defineContract({ name: 'task', version: '1.0.0', schema: z.object(shape), wire: { queue: 'tasks' } });
-// Долгая сборка снимка (компилятор TypeScript на холодной машине) — синхронная блокировка.
+// A long snapshot build (the TypeScript compiler on a cold machine) is a synchronous block.
 const SLOW_MS = Number(process.env.SLOW_MS ?? 0);
 const block = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 if (process.env.ASYNC_CONTROL === '1') {
-  it('контроль: асинхронная проверка дольше таймаута', () => new Promise((done) => setTimeout(done, SLOW_MS)));
+  it('control: an asynchronous check longer than the timeout', () => new Promise((done) => setTimeout(done, SLOW_MS)));
 }
 contractsGate({
   root: ${JSON.stringify(root)},
@@ -47,7 +47,7 @@ contractsGate({
   },
   committed: 'contracts.snapshot.json',
   minContracts: Number(process.env.MIN ?? 1),
-  peers: [{ name: 'писатель', source: { kind: 'file', path: process.env.PEER }, known: JSON.parse(process.env.KNOWN ?? '{}') }],
+  peers: [{ name: 'producer', source: { kind: 'file', path: process.env.PEER }, known: JSON.parse(process.env.KNOWN ?? '{}') }],
   runtime: [task],
 });
 `;
@@ -87,13 +87,13 @@ const run = (env: Record<string, string> = {}): Outcome => {
   rmSync(report, { force: true });
   const child = spawnSync(
     JEST,
-    // `--projects root`: jest 30.5.2 с `--config` ищет ещё и конфиг вверх от каталога процесса и без
-    // него падает «Could not find a config file» (30.1 — нет), а у случая «каталог процесса — не root» его там нет.
+    // `--projects root`: jest 30.5.2 with `--config` also looks for a config upwards from the process directory and without
+    // it fails with "Could not find a config file" (30.1 does not), and in the case "the process directory is not root" there is none there.
     ['--config', config, '--projects', root, '--json', '--outputFile', report, '--maxWorkers=1', '--ci'],
     {
       cwd: env.CWD ?? root,
       encoding: 'utf8',
-      // Проект-фикстура — как у разработчика: CI раннера убран (запись снимка в CI — отказ, это отдельная проверка).
+      // The fixture project is like a developer's: the runner CI is removed (writing the snapshot in CI is a rejection, that is a separate check).
       env: { ...withoutCi(process.env), PEER, ...env },
       timeout: 50_000,
     },
@@ -126,12 +126,12 @@ const writerSnapshot = (examples: unknown[]): string =>
   );
 
 const TITLES = {
-  committed: 'контракты снимок совпадает с закоммиченным (contracts.snapshot.json)',
-  sample: 'контракты выборка не выродилась: контрактов не меньше 1',
-  fetched: `контракты писатель: снимок другой стороны добыт (file:${PEER})`,
-  compatible: 'контракты писатель: совместимость (compatible): нарушений вне известных расхождений нет',
-  unproven: 'контракты писатель: совместимость (compatible): «не доказано» вне известных расхождений нет',
-  known: 'контракты писатель: совместимость (compatible): известные расхождения — с причиной и всё ещё есть',
+  committed: 'contracts the snapshot matches the committed one (contracts.snapshot.json)',
+  sample: 'contracts the sample did not degenerate: at least 1 contract(s)',
+  fetched: `contracts producer: the other side's snapshot is obtained (file:${PEER})`,
+  compatible: 'contracts producer: compatibility (compatible): no violations outside the known divergences',
+  unproven: 'contracts producer: compatibility (compatible): no "not proven" outside the known divergences',
+  known: 'contracts producer: compatibility (compatible): known divergences have a reason and still exist',
 };
 
 beforeAll(() => {
@@ -142,15 +142,15 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-describe('contractsGate на проекте-фикстуре', () => {
-  it('нет закоммиченного снимка — красная только его проверка; CONTRACTS_UPDATE=1 пишет его', () => {
+describe('contractsGate on a fixture project', () => {
+  it('no committed snapshot: only its check is red; CONTRACTS_UPDATE=1 writes it', () => {
     expect(run()).toMatchObject({ status: 1, failed: [TITLES.committed], passed: 4 });
     expect(run({ CONTRACTS_UPDATE: '1' })).toMatchObject({ status: 0, failed: [], passed: 5 });
     expect(readFileSync(join(root, 'contracts.snapshot.json'), 'utf8')).toContain('"role": "reader"');
     expect(run()).toMatchObject({ status: 0, failed: [], passed: 5 });
   });
 
-  it('контракт изменился в коде — красные «снимок устарел» и совместимость с писателем', () => {
+  it('the contract changed in the code: "the snapshot is stale" and compatibility with the producer are red', () => {
     expect(run({ EXTRA: '1' })).toMatchObject({
       status: 1,
       failed: [TITLES.committed, TITLES.compatible],
@@ -158,14 +158,14 @@ describe('contractsGate на проекте-фикстуре', () => {
     });
   });
 
-  it('снимок другой стороны не добыт — красный, а не пропуск', () => {
+  it('the other side snapshot is not obtained: red, not a skip', () => {
     expect(run({ PEER: join(root, 'nope.json') })).toMatchObject({
       status: 1,
       failed: [TITLES.fetched.replace(PEER, join(root, 'nope.json')), TITLES.compatible, TITLES.unproven],
     });
   });
 
-  it('refine читателя: в снимке — «не доказано», образец писателя отвергает рантайм-разбор', () => {
+  it('reader refine: "not proven" in the snapshot, the writer example is rejected by the runtime parse', () => {
     expect(run({ REFINE: '1', CONTRACTS_UPDATE: '1' })).toMatchObject({
       status: 1,
       failed: [TITLES.compatible, TITLES.unproven],
@@ -173,42 +173,42 @@ describe('contractsGate на проекте-фикстуре', () => {
     });
   });
 
-  it('известное расхождение допускает нарушение; устаревшее — красное', () => {
-    const reason = 'читатель переходит на новую схему в следующем релизе, до тех пор допущено';
+  it('a known divergence allows a violation; a stale one is red', () => {
+    const reason = 'the reader moves to the new schema in the next release, allowed until then';
     const known = { 'task example-rejected examples[0]': reason, 'task not-proven id': reason };
     expect(run({ REFINE: '1', KNOWN: JSON.stringify(known) })).toMatchObject({
       status: 0,
       failed: [],
       passed: 6,
     });
-    // Снимок без refine: обе записи устарели.
+    // A snapshot without refine: both entries are stale.
     expect(run({ CONTRACTS_UPDATE: '1', KNOWN: JSON.stringify(known) })).toMatchObject({
       status: 1,
       failed: [TITLES.known],
     });
   });
 
-  it('долгая сборка снимка не упирается в таймаут jest: проверки гейта синхронны', () => {
-    // Контроль в той же фикстуре: асинхронная проверка той же длины таймаут ловит —
-    // значит, потолок действует, а синхронный гейт его не касается.
+  it('a long snapshot build does not hit the jest timeout: the gate checks are synchronous', () => {
+    // A control in the same fixture: an asynchronous check of the same length is caught by the timeout,
+    // so the ceiling works, and the synchronous gate is not affected by it.
     const slow = { SLOW_MS: '800', TEST_TIMEOUT: '200' };
     expect(run(slow)).toMatchObject({ status: 0, failed: [], passed: 5 });
     expect(run({ ...slow, ASYNC_CONTROL: '1' })).toMatchObject({
       status: 1,
-      failed: ['контроль: асинхронная проверка дольше таймаута'],
+      failed: ['control: an asynchronous check longer than the timeout'],
       passed: 5,
     });
   });
 
-  it('относительный путь источника — от root гейта, а не от каталога процесса jest', () => {
+  it('a relative source path is from the gate root, not from the jest process directory', () => {
     expect(run({ PEER: 'peer.snapshot.json', CWD: tmpdir() })).toMatchObject({ status: 0, failed: [] });
   });
 
-  it('minContracts 0 — отказ регистрации гейта', () => {
+  it('minContracts 0 is a gate registration rejection', () => {
     const outcome = run({ MIN: '0' });
     expect([outcome.status, outcome.suiteError]).toEqual([
       1,
-      expect.stringContaining('minContracts обязан быть не меньше 1'),
+      expect.stringContaining('minContracts must be at least 1'),
     ]);
   });
 });

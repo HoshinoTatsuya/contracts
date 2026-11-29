@@ -1,8 +1,8 @@
 /**
- * Итог чтения: разобранные данные, версия писателя и поля, которых читатель
- * не знает. Пути неизвестных полей — с индексами массивов, свёрнутыми в `[]`,
- * без повторов и не больше `CONTRACT_FORMAT.MAX_UNKNOWN_PATHS`; сколько путей
- * не вошло — `omittedUnknownFields`.
+ * The read result: the parsed data, the writer version and the fields the reader
+ * does not know. Unknown field paths have array indexes collapsed into `[]`,
+ * no repeats and no more than `CONTRACT_FORMAT.MAX_UNKNOWN_PATHS`; how many paths
+ * did not make it is `omittedUnknownFields`.
  */
 export interface ReadResult<T> {
   readonly data: T;

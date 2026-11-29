@@ -1,9 +1,9 @@
 /**
- * Значение переживает JSON без потерь: после `JSON.stringify`/`JSON.parse`
- * получается то же самое. `Date` (едет строкой), `undefined` в массиве (едет
- * `null`), `NaN` и бесконечность (едут `null`), `bigint` (stringify
- * отказывает), функция, цикл, экземпляр класса — не переживают. Поле объекта
- * со значением `undefined` пропадает — это и есть отсутствие поля, не потеря.
+ * The value survives JSON without losses: after `JSON.stringify`/`JSON.parse`
+ * the result is the same. `Date` (travels as a string), `undefined` in an array (travels as
+ * `null`), `NaN` and infinity (travel as `null`), `bigint` (stringify
+ * refuses), a function, a cycle, a class instance do not survive. An object field
+ * with the value `undefined` disappears: that is the absence of the field, not a loss.
  */
 export function survivesJson(value: unknown): boolean {
   let text: string | undefined;

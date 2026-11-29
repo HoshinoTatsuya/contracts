@@ -1,14 +1,14 @@
 import type { Shape } from '../types/shape.type';
 
 /**
- * Доказуемо ли, что никакое значение не подходит под два варианта сразу.
- * Нужно для `z.xor`: исключающее объединение отвергает значение, подошедшее
- * под несколько вариантов, и равно обычному объединению, только если варианты
- * не пересекаются. «Не смог доказать» — `false`.
+ * Whether it is provable that no value matches two variants at once.
+ * Needed for `z.xor`: an exclusive union rejects a value matching
+ * several variants and equals an ordinary union only if the variants
+ * do not overlap. "Could not prove" gives `false`.
  *
- * Различают: вид значения (строка, число, булево, null, объект, массив),
- * непересекающиеся наборы строк и литералы, объекты с обязательным полем-меткой
- * с разными единственными значениями.
+ * Distinguished are: the value kind (string, number, boolean, null, object, array),
+ * disjoint string sets and literals, objects with a required tag field
+ * with different single values.
  */
 export function optionsDisjoint(options: readonly Shape[]): boolean {
   const family = (shape: Shape): string | null => {

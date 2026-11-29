@@ -29,10 +29,10 @@ import { compareVersions } from './version/compare-versions';
 import { parseVersion } from './version/parse-version';
 
 /**
- * «Золотая» таблица краёв мелких частей: точный текст каждого отказа (метка,
- * путь, перечисление через запятую), допустимые значения рядом с запрещёнными
- * (двойники), границы потолков. Ожидания записаны с собранного пакета и
- * прочитаны глазами.
+ * A "golden" table of the edges of small parts: the exact text of every rejection (the label,
+ * the path, comma-separated listing), allowed values next to forbidden ones
+ * (twins), ceiling bounds. The expectations were written from the built package and
+ * read by eye.
  */
 const outcome = (run: () => unknown): unknown => {
   try {
@@ -42,7 +42,7 @@ const outcome = (run: () => unknown): unknown => {
   }
 };
 
-describe('разбор снимка: документ, запись, значение на проводе', () => {
+describe('snapshot parsing: document, entry, wire value', () => {
   const base = JSON.parse(
     serializeSnapshot(
       createSnapshot({ reads: [defineContract({ name: 'm', version: '1.0.0', schema: z.object({}) })] }),
@@ -50,50 +50,46 @@ describe('разбор снимка: документ, запись, значе�
   ) as { format: string; contracts: { m: Record<string, unknown> } };
   const doc = (patch: Record<string, unknown>): string =>
     JSON.stringify({ ...base, contracts: { m: { ...base.contracts.m, ...patch } } });
-  const prefix = 'SnapshotFormatError: peer: не снимок контрактов:';
+  const prefix = 'SnapshotFormatError: peer: not a contracts snapshot:';
 
   it.each<readonly [string, string, string]>([
-    ['документ-строка', '"str"', `${prefix} документ — не объект, а string`],
+    ['string document', '"str"', `${prefix} the document is not an object but string`],
     [
       'contracts: null',
       JSON.stringify({ format: base.format, contracts: null }),
-      `${prefix} нет словаря contracts`,
+      `${prefix} no contracts dictionary`,
     ],
+    ['two unfamiliar entry keys', doc({ x: 1, y: 2 }), `${prefix} contract m: unfamiliar entry keys: x, y`],
+    ['wire is a string', doc({ wire: 'str' }), `${prefix} contract m: wire is not a dictionary`],
     [
-      'два незнакомых ключа записи',
-      doc({ x: 1, y: 2 }),
-      `${prefix} контракт m: незнакомые ключи записи: x, y`,
-    ],
-    ['wire — строка', doc({ wire: 'str' }), `${prefix} контракт m: wire — не словарь`],
-    [
-      'тип значения — свойство прототипа',
+      'value type is a prototype property',
       doc({ wire: { q: { type: 'toString' } } }),
-      `${prefix} контракт m: wire q: неизвестный тип "toString"`,
+      `${prefix} contract m: wire q: unknown type "toString"`,
     ],
     [
-      'тип значения — массив со строкой',
+      'value type is an array with a string',
       doc({ wire: { q: { type: ['string'], value: 'x' } } }),
-      `${prefix} контракт m: wire q: неизвестный тип ["string"]`,
+      `${prefix} contract m: wire q: unknown type ["string"]`,
     ],
     [
-      'два незнакомых поля значения',
+      'two unfamiliar value fields',
       doc({ wire: { q: { type: 'null', a: 1, b: 2 } } }),
-      `${prefix} контракт m: wire q: незнакомые поля a, b`,
+      `${prefix} contract m: wire q: unfamiliar fields a, b`,
     ],
     [
-      'число с булевым значением',
+      'number with a boolean value',
       doc({ wire: { q: { type: 'number', value: true } } }),
-      `${prefix} контракт m: wire q: значение не того вида для типа number`,
+      `${prefix} contract m: wire q: a value of the wrong kind for type number`,
     ],
   ])('%s', (_name, text, expected) => {
     expect(outcome(() => parseSnapshot(text, 'peer'))).toBe(expected);
   });
 
-  it('createSnapshot: имя не строка, повтор, свой отказ источника — проходит как есть', () => {
+  it('createSnapshot: a non-string name, a repeat, a source own rejection passes as is', () => {
     const entry = base.contracts.m as unknown as ContractSnapshot;
     expect(
       outcome(() => createSnapshot({ reads: [{ name: 1 as unknown as string, snapshot: () => entry }] })),
-    ).toBe('ContractDefinitionError: снимок: имя контракта пустое или не строка: 1');
+    ).toBe('ContractDefinitionError: snapshot: the contract name is empty or not a string: 1');
     expect(
       outcome(() =>
         createSnapshot({
@@ -103,7 +99,7 @@ describe('разбор снимка: документ, запись, значе�
           ],
         }),
       ),
-    ).toBe('ContractDefinitionError: m: контракт указан в снимке дважды');
+    ).toBe('ContractDefinitionError: m: the contract is listed in the snapshot twice');
     expect(
       outcome(() =>
         createSnapshot({
@@ -111,21 +107,21 @@ describe('разбор снимка: документ, запись, значе�
             {
               name: 'm',
               snapshot: () => {
-                throw new ContractDefinitionError('свой', 'p', 'деталь');
+                throw new ContractDefinitionError('own', 'p', 'detail');
               },
             },
           ],
         }),
       ),
-    ).toBe('ContractDefinitionError: свой (p): деталь');
+    ).toBe('ContractDefinitionError: own (p): detail');
   });
 
-  it('модуль снимка вернул null — отказ модуля, а не разбор null', () => {
+  it('the snapshot module returned null: a module rejection, not parsing null', () => {
     const dir = mkdtempSync(join(tmpdir(), 'contracts-edges-module-'));
     try {
       writeFileSync(join(dir, 'null.cjs'), 'module.exports = { snapshot: () => null };\n');
       expect(outcome(() => loadSnapshotModule('null.cjs', dir))).toBe(
-        `SnapshotFormatError: ${join(dir, 'null.cjs')}: не снимок контрактов: модуль не экспортирует snapshot или default — снимок или функцию, его возвращающую`,
+        `SnapshotFormatError: ${join(dir, 'null.cjs')}: not a contracts snapshot: the module exports neither snapshot nor default (a snapshot or a function returning it)`,
       );
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -133,7 +129,7 @@ describe('разбор снимка: документ, запись, значе�
   });
 });
 
-describe('версии', () => {
+describe('versions', () => {
   it.each<readonly [unknown, unknown]>([
     ['10.20.30', { major: 10, minor: 20, patch: 30 }],
     ['1.2.3', { major: 1, minor: 2, patch: 3 }],
@@ -147,59 +143,63 @@ describe('версии', () => {
     expect(parseVersion(version)).toEqual(expected);
   });
 
-  it('сравнение по patch — знак разности', () => {
+  it('comparison by patch: the sign of the difference', () => {
     const [a, b] = [parseVersion('1.2.3'), parseVersion('1.2.5')];
     if (a === null || b === null) {
-      throw new Error('версии фикстуры не разобраны');
+      throw new Error('the fixture versions are not parsed');
     }
     expect(compareVersions(a, b)).toBeLessThan(0);
     expect(compareVersions(b, a)).toBeGreaterThan(0);
   });
 });
 
-describe('ошибки: точный текст', () => {
+describe('errors: exact text', () => {
   it.each<readonly [string, () => Error, string]>([
     [
-      'версии нет',
+      'no version',
       () => new ContractVersionError('c', 'missing', undefined, '1.0.0'),
-      'ContractVersionError: c: в payload нет версии контракта (ожидалась 1.0.0)',
+      'ContractVersionError: c: the payload has no contract version (expected 1.0.0)',
     ],
     [
-      'версия не разобрана',
+      'version not parsed',
       () => new ContractVersionError('c', 'malformed', 'x', '1.0.0'),
-      'ContractVersionError: c: версия контракта не разобрана: "x" (ожидалась 1.0.0)',
+      'ContractVersionError: c: the contract version is not parsed: "x" (expected 1.0.0)',
     ],
     [
-      'чужой мажор',
+      'foreign major',
       () => new ContractVersionError('c', 'foreign-major', '2.0.0', '1.0.0'),
-      'ContractVersionError: c: версия 2.0.0 — чужой мажор, читатель понимает 1.0.0',
+      'ContractVersionError: c: version 2.0.0 is a foreign major, the reader understands 1.0.0',
     ],
-    ['сверка без пути', () => new ShapeComparisonError('c', '', 'd'), 'ShapeComparisonError: c: d'],
-    ['сверка с путём', () => new ShapeComparisonError('c', 'a.b', 'd'), 'ShapeComparisonError: c (a.b): d'],
+    ['comparison without a path', () => new ShapeComparisonError('c', '', 'd'), 'ShapeComparisonError: c: d'],
     [
-      'payload: несколько отклонений',
+      'comparison with a path',
+      () => new ShapeComparisonError('c', 'a.b', 'd'),
+      'ShapeComparisonError: c (a.b): d',
+    ],
+    [
+      'payload: several issues',
       () =>
         new ContractPayloadError('c', [
           { path: '', message: 'm1' },
           { path: 'a', message: 'm2' },
         ]),
-      'ContractPayloadError: c: payload не соответствует контракту: (корень) — m1; a — m2',
+      'ContractPayloadError: c: the payload does not match the contract: (root): m1; a: m2',
     ],
   ])('%s', (_name, make, expected) => {
     const made = make();
     expect(`${made.name}: ${made.message}`).toBe(expected);
   });
 
-  it('cmd.exe: путь с переводом строки — отказ снимка с путём; кавычка и % — нет', () => {
+  it('cmd.exe: a path with a line break is a snapshot rejection with the path; a quote and % are not', () => {
     expect(outcome(() => quoteCmdArgument('a\nb'))).toBe(
-      'ContractDefinitionError: снимок (a\nb): путь с переводом строки не передать в cmd.exe — переименуйте',
+      'ContractDefinitionError: snapshot (a\nb): a path with a line break cannot be passed to cmd.exe; rename it',
     );
     expect(outcome(() => quoteCmdArgument('a"b%c%'))).toBe('^^^"a\\^^^"b^^^%c^^^%^^^"');
   });
 });
 
-describe('маршруты ↔ обработчики', () => {
-  it('каждый вид расхождения — со своим кодом и текстом; дубль чужого обработчика — тоже', () => {
+describe('routes ↔ handlers', () => {
+  it('every kind of divergence has its own code and text; a duplicate of a foreign handler too', () => {
     const verdict = checkRoutes({
       declared: ['a', 'b', 'c', 'd'],
       handled: ['b', 'c', 'd', 'd', 'x', 'f', 'f'],
@@ -210,28 +210,28 @@ describe('маршруты ↔ обработчики', () => {
       contract,
       code,
       path: '',
-      message: `маршрут «${contract}»: ${message}`,
+      message: `route "${contract}": ${message}`,
     });
-    const stale = 'записан как чужой, а обработчика нет или маршрут свой — запись устарела';
+    const stale = 'recorded as foreign, but there is no handler or the route is our own: the entry is stale';
     expect(verdict).toEqual({
       ok: false,
       violations: [
-        route('a', FINDING_CODE.routeUnhandled, 'объявлен в контракте, обработчика нет'),
+        route('a', FINDING_CODE.routeUnhandled, 'declared in the contract, there is no handler'),
         route(
           'b',
           FINDING_CODE.routeUnhandled,
-          'записан как необслуживаемый, а обработчик есть — запись устарела',
+          'recorded as unhandled, but there is a handler: the entry is stale',
         ),
         route('c', FINDING_CODE.routeUndeclared, stale),
-        route('d', FINDING_CODE.routeDuplicated, 'обработчиков 2'),
-        route('f', FINDING_CODE.routeDuplicated, 'обработчиков 2'),
+        route('d', FINDING_CODE.routeDuplicated, '2 handlers'),
+        route('f', FINDING_CODE.routeDuplicated, '2 handlers'),
         route('g', FINDING_CODE.routeUndeclared, stale),
         route(
           'gone',
           FINDING_CODE.routeUnhandled,
-          'записан как необслуживаемый, а в контракте его нет — запись устарела',
+          'recorded as unhandled, but the contract does not have it: the entry is stale',
         ),
-        route('x', FINDING_CODE.routeUndeclared, 'обработчик есть, в контракте маршрута нет'),
+        route('x', FINDING_CODE.routeUndeclared, 'there is a handler, the contract has no such route'),
       ],
       unproven: [],
       notes: [],
@@ -239,31 +239,31 @@ describe('маршруты ↔ обработчики', () => {
   });
 });
 
-describe('флаги CLI', () => {
+describe('CLI flags', () => {
   it.each<readonly [readonly string[], unknown]>([
-    [['x'], 'Error: лишний аргумент «x»'],
-    [['--nope', 'v'], 'Error: неизвестный флаг --nope'],
-    [['--a'], 'Error: у флага --a нет значения'],
-    [['--a', '--b', 'v'], 'Error: у флага --a нет значения'],
+    [['x'], 'Error: extra argument "x"'],
+    [['--nope', 'v'], 'Error: unknown flag --nope'],
+    [['--a'], 'Error: flag --a has no value'],
+    [['--a', '--b', 'v'], 'Error: flag --a has no value'],
     [['--a', 'x--'], { a: 'x--' }],
     [['--a=v'], { a: 'v' }],
-    [['--a='], 'Error: у флага --a нет значения'],
+    [['--a='], 'Error: flag --a has no value'],
     [['--json'], { json: 'true' }],
-    [['--json=1'], 'Error: флаг --json без значения, а передано «1»'],
-    [['--a', '1', '--a', '2'], 'Error: флаг --a указан дважды: какое значение имелось в виду, не угадать'],
+    [['--json=1'], 'Error: flag --json takes no value, but "1" was passed'],
+    [['--a', '1', '--a', '2'], 'Error: flag --a is given twice: which value was meant cannot be guessed'],
   ])('%j', (argv, expected) => {
     expect(outcome(() => parseFlags(argv, ['a', 'b'], ['json']))).toEqual(expected);
   });
 });
 
-describe('рантайм: контракт и его помощники', () => {
-  it('имя контракта не строка — отказ, а не TypeError', () => {
+describe('runtime: the contract and its helpers', () => {
+  it('a non-string contract name is a rejection, not a TypeError', () => {
     expect(
       outcome(() => defineContract({ name: 1 as unknown as string, version: '1.0.0', schema: z.object({}) })),
-    ).toBe('ContractDefinitionError: контракт: имя контракта пустое');
+    ).toBe('ContractDefinitionError: contract: the contract name is empty');
   });
 
-  it('образец с несколькими отклонениями — все через «; »', () => {
+  it('an example with several issues: all joined with "; "', () => {
     expect(
       outcome(() =>
         defineContract({
@@ -274,14 +274,14 @@ describe('рантайм: контракт и его помощники', () => 
         }),
       ),
     ).toBe(
-      'ContractDefinitionError: t (examples[0]): образец не проходит схему: a — Invalid input: expected string, received undefined; b — Invalid input: expected number, received undefined',
+      'ContractDefinitionError: t (examples[0]): the example does not pass the schema: a: Invalid input: expected string, received undefined; b: Invalid input: expected number, received undefined',
     );
   });
 
-  it('запись с полем вне контракта — отказ с путём и причиной; новее по минору без наблюдателя — читается', () => {
+  it('writing with a field outside the contract is a rejection with a path and a reason; newer by minor without an observer is read', () => {
     const task = defineContract({ name: 't', version: '1.0.0', schema: z.object({ a: z.string() }) });
     expect(outcome(() => task.write({ a: 'x', x: 1 } as { a: string }))).toBe(
-      'ContractPayloadError: t: payload не соответствует контракту: x — поле вне контракта: писатель не вправе его класть',
+      'ContractPayloadError: t: the payload does not match the contract: x: a field outside the contract: the writer may not put it',
     );
     expect(outcome(() => task.read({ a: 'x', contractVersion: '1.5.0' }))).toEqual({
       data: { a: 'x' },
@@ -291,7 +291,7 @@ describe('рантайм: контракт и его помощники', () => 
     });
   });
 
-  it('mergeUnknownFields: потолок вложенности — последний допустимый и первый лишний уровень', () => {
+  it('mergeUnknownFields: nesting ceiling: the last allowed and the first extra level', () => {
     const nest = (depth: number): Record<string, unknown> => {
       let value: Record<string, unknown> = {};
       for (let index = 0; index < depth; index += 1) {
@@ -301,11 +301,11 @@ describe('рантайм: контракт и его помощники', () => 
     };
     expect(outcome(() => mergeUnknownFields(nest(256), nest(256)))).toEqual(nest(256));
     expect(outcome(() => mergeUnknownFields(nest(257), nest(257)))).toBe(
-      `ContractPayloadError: контракт: payload не соответствует контракту: (корень) — вложенность глубже ${CONTRACT_FORMAT.MAX_SHAPE_DEPTH} уровней`,
+      `ContractPayloadError: contract: the payload does not match the contract: (root): nesting deeper than ${CONTRACT_FORMAT.MAX_SHAPE_DEPTH} levels`,
     );
   });
 
-  it('mergeUnknownFields: потолок вложенности считается и по массивам', () => {
+  it('mergeUnknownFields: the nesting ceiling also counts arrays', () => {
     const nestArrays = (depth: number): unknown => {
       let value: unknown = {};
       for (let index = 0; index < depth; index += 1) {
@@ -315,29 +315,29 @@ describe('рантайм: контракт и его помощники', () => 
     };
     expect(outcome(() => mergeUnknownFields(nestArrays(256), nestArrays(256)))).toEqual(nestArrays(256));
     expect(outcome(() => mergeUnknownFields(nestArrays(257), nestArrays(257)))).toBe(
-      `ContractPayloadError: контракт: payload не соответствует контракту: (корень) — вложенность глубже ${CONTRACT_FORMAT.MAX_SHAPE_DEPTH} уровней`,
+      `ContractPayloadError: contract: the payload does not match the contract: (root): nesting deeper than ${CONTRACT_FORMAT.MAX_SHAPE_DEPTH} levels`,
     );
   });
 
-  it('асинхронная схема — отказ контракта без пути', () => {
+  it('an asynchronous schema is a contract rejection without a path', () => {
     const asyncTask = defineContract({
       name: 'async-task',
       version: '1.0.0',
       schema: z.object({ a: z.string() }).refine(async () => true),
     });
     expect(outcome(() => asyncTask.read({ a: 'x', contractVersion: '1.0.0' }))).toBe(
-      'ContractDefinitionError: async-task: асинхронная схема (async refine/transform): разбор контракта синхронный',
+      'ContractDefinitionError: async-task: an asynchronous schema (async refine/transform): contract parsing is synchronous',
     );
   });
 
-  it('mergeUnknownFields: поля выхода сохраняются, несовпадающие формы — выход как есть', () => {
+  it('mergeUnknownFields: output fields are kept, mismatching shapes give the output as is', () => {
     expect(mergeUnknownFields({ a: 1, d: 2 }, { a: 1, x: 3 })).toEqual({ a: 1, d: 2, x: 3 });
     expect(mergeUnknownFields([1], { a: 1 })).toEqual([1]);
     expect(mergeUnknownFields([{}, {}], [{ x: 1 }])).toEqual([{}, {}]);
     expect(mergeUnknownFields([{}], { length: 1, 0: { x: 1 } })).toEqual([{}]);
   });
 
-  it('findUnknownFields: поле undefined, разные длины и формы массивов — не находки', () => {
+  it('findUnknownFields: an undefined field, different lengths and array shapes are not findings', () => {
     const like = (value: unknown): object =>
       Object.assign(Object.create(Object.create(null) as object) as object, { length: 1, 0: value });
     expect(findUnknownFields({ a: 1 }, [1])).toEqual([]);
@@ -346,11 +346,11 @@ describe('рантайм: контракт и его помощники', () => 
     expect(findUnknownFields([{ a: 1 }], { 0: {} })).toEqual([]);
     expect(findUnknownFields([{ a: 1 }], { length: 1, 0: {} })).toEqual([]);
     expect(findUnknownFields(like({ a: 1 }), like({}))).toEqual([]);
-    // Двойник: одинаковые длины — находка есть.
+    // Twin: equal lengths give a finding.
     expect(findUnknownFields([{ a: 1 }], [{}])).toEqual(['[0].a']);
   });
 
-  it('isPlainObject и issuePath на краях', () => {
+  it('isPlainObject and issuePath at the edges', () => {
     class Box {
       readonly v = 1;
     }
@@ -366,7 +366,7 @@ describe('рантайм: контракт и его помощники', () => 
     expect(issuePath([null as unknown as PropertyKey, { key: 'a' }, 0])).toBe('null.a.0');
   });
 
-  it('notifyObserver без хука — ни вызова, ни предупреждения', () => {
+  it('notifyObserver without a hook: neither a call nor a warning', () => {
     const warn = jest.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
     try {
       notifyObserver<{ readonly x: number }>(undefined, { x: 1 });
@@ -376,7 +376,7 @@ describe('рантайм: контракт и его помощники', () => 
     }
   });
 
-  it('deepFreeze: null внутри и цикл — без исключения; словари констант заморожены', () => {
+  it('deepFreeze: null inside and a cycle without an exception; constant dictionaries are frozen', () => {
     const cyclic: Record<string, unknown> = { n: null };
     cyclic.self = cyclic;
     expect(() => deepFreeze(cyclic)).not.toThrow();

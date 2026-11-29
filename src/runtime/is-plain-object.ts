@@ -1,4 +1,4 @@
-/** Простой объект (литерал или `Object.create(null)`), а не массив, дата или экземпляр класса. */
+/** A plain object (a literal or `Object.create(null)`), not an array, a date or a class instance. */
 export function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return false;

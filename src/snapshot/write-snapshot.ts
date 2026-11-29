@@ -11,13 +11,13 @@ import { serializeSnapshot } from './serialize-snapshot';
 import { snapshotsEqual } from './snapshots-equal';
 
 /**
- * Записать снимок и пропустить его через форматтер репозитория. Форматтер
- * ищется в `node_modules/.bin` от `cwd` вверх; не найден или упал — отказ:
- * снимок, записанный мимо форматтера, разошёлся бы с закоммиченным при первом
- * же форматировании дерева. После форматирования снимок перечитывается:
- * форматтер, изменивший СОДЕРЖАНИЕ, — тоже отказ. Форматтер вне
- * `node_modules/.bin` (Yarn PnP, глобальный, dprint/eslint с другими
- * аргументами) — функцией `formatter: (file) => …`.
+ * Write the snapshot and run it through the repository formatter. The formatter
+ * is looked up in `node_modules/.bin` from `cwd` upwards; not found or failed is a rejection:
+ * a snapshot written past the formatter would diverge from the committed one at the very first
+ * formatting of the tree. After formatting the snapshot is read again:
+ * a formatter that changed the CONTENT is a rejection too. A formatter outside
+ * `node_modules/.bin` (Yarn PnP, a global one, dprint/eslint with other
+ * arguments) is given as a function `formatter: (file) => …`.
  */
 export function writeSnapshot(
   file: string,
@@ -27,9 +27,9 @@ export function writeSnapshot(
   const path = resolve(options.cwd ?? process.cwd(), file);
   if (existsSync(path) && statSync(path).isDirectory()) {
     throw new ContractDefinitionError(
-      'снимок',
+      'snapshot',
       file,
-      'путь снимка — каталог; укажите файл (contracts.snapshot.json)',
+      'the snapshot path is a directory; specify a file (contracts.snapshot.json)',
     );
   }
   mkdirSync(dirname(path), { recursive: true });
@@ -59,13 +59,13 @@ export function writeSnapshot(
     }
     if (binary === undefined) {
       throw new ContractDefinitionError(
-        'снимок',
+        'snapshot',
         file,
-        `форматтер ${formatter} не найден в node_modules/.bin`,
+        `formatter ${formatter} is not found in node_modules/.bin`,
       );
     }
     const args = formatter === 'biome' ? ['format', '--write', path] : ['--write', path];
-    // На Windows `.cmd` запускается только через cmd.exe; строку собирает пакет, а не `shell: true` (DEP0190).
+    // On Windows a `.cmd` runs only through cmd.exe; the line is assembled by the package, not by `shell: true` (DEP0190).
     const windows = process.platform === 'win32';
     const invocation = windows ? buildCmdInvocation(binary, args) : { command: binary, args };
     const run = spawnSync(invocation.command, [...invocation.args], {
@@ -75,16 +75,16 @@ export function writeSnapshot(
     });
     if (run.error !== undefined) {
       throw new ContractDefinitionError(
-        'снимок',
+        'snapshot',
         file,
-        `форматтер ${formatter} не запустился: ${run.error.message}`,
+        `formatter ${formatter} did not start: ${run.error.message}`,
       );
     }
     if (run.status !== 0) {
       throw new ContractDefinitionError(
-        'снимок',
+        'snapshot',
         file,
-        `форматтер ${formatter} завершился ${run.status === null ? `сигналом ${String(run.signal)}` : `с кодом ${run.status}`}: ${(run.stderr || run.stdout || '').trim()}`,
+        `formatter ${formatter} exited ${run.status === null ? `with signal ${String(run.signal)}` : `with code ${run.status}`}: ${(run.stderr || run.stdout || '').trim()}`,
       );
     }
   }
@@ -93,12 +93,12 @@ export function writeSnapshot(
     written = readFileSync(path, 'utf8');
   } catch (error) {
     throw new ContractDefinitionError(
-      'снимок',
+      'snapshot',
       file,
-      `после форматтера снимок не прочитать: ${error instanceof Error ? error.message : String(error)}`,
+      `the snapshot cannot be read after the formatter: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
   if (!snapshotsEqual(parseSnapshot(written, path), document)) {
-    throw new ContractDefinitionError('снимок', file, 'форматтер изменил содержание снимка');
+    throw new ContractDefinitionError('snapshot', file, 'the formatter changed the snapshot content');
   }
 }

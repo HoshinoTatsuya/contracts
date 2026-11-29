@@ -1,9 +1,9 @@
 import type { FieldShape } from '../types/field-shape.type';
 
 /**
- * Поле формы по имени — только СОБСТВЕННОЕ. `fields[name]` и `name in fields`
- * видят прототип: поле `constructor` или `toString` нашлось бы у формы, где
- * его нет, — с ложным «совместимо» или `TypeError` посреди сверки.
+ * A shape field by name, OWN only. `fields[name]` and `name in fields`
+ * see the prototype: a `constructor` or `toString` field would be found in a shape that
+ * does not have it, with a false "compatible" or a `TypeError` in the middle of the comparison.
  */
 export function ownField(fields: Readonly<Record<string, FieldShape>>, name: string): FieldShape | undefined {
   return Object.hasOwn(fields, name) ? fields[name] : undefined;

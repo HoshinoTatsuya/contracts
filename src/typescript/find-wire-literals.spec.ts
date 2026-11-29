@@ -6,13 +6,13 @@ import { findWireLiterals } from './find-wire-literals';
 import { COMPILERS } from './testing/compilers.fixture';
 
 /**
- * Обход дерева и отбор литералов — на дереве, где у каждого правила есть
- * случай, который оно одно отличает: вложенный каталог (путь через `/`),
- * пропускаемые каталоги, `.d.ts`, расширение не в конце имени, файл не
- * TypeScript, файл объявления; литералы-двойники, которые находкой НЕ являются
- * (пути импорта/реэкспорта/`require`/`import()` в типе, идентификатор с тем же
- * текстом, другой литерал, пустая строка), и те, что являются (шаблон без
- * подстановок, литеральный тип).
+ * The tree walk and the literal selection, on a tree where every rule has
+ * a case that it alone distinguishes: a nested directory (a path with `/`),
+ * skipped directories, `.d.ts`, an extension not at the end of the name, a non-TypeScript
+ * file, the declaration file; twin literals that are NOT findings
+ * (import/re-export/`require`/`import()` paths in a type, an identifier with the same
+ * text, another literal, an empty string), and those that are (a template without
+ * substitutions, a literal type).
  */
 const root = mkdtempSync(join(tmpdir(), 'contracts-wire-literals-'));
 afterAll(() => {
@@ -51,12 +51,12 @@ beforeAll(() => {
   write('readme.md', "'q:v'");
 });
 
-describe.each(COMPILERS)('findWireLiterals: обход и отбор — %s (%s)', (compiler) => {
-  // Порядок обхода каталога зависит от файловой системы — сравнивается отсортированный список.
+describe.each(COMPILERS)('findWireLiterals: walk and selection: %s (%s)', (compiler) => {
+  // The directory walk order depends on the file system: a sorted list is compared.
   const sorted = <T extends { file: string; line: number }>(hits: readonly T[]): T[] =>
     [...hits].sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
 
-  it('находки — только литералы значений в исходниках TypeScript, путь от корня через /', () => {
+  it('findings are only value literals in TypeScript sources, the path from the root with /', () => {
     const scan = findWireLiterals({
       compiler,
       root,
@@ -74,7 +74,7 @@ describe.each(COMPILERS)('findWireLiterals: обход и отбор — %s (%s)
     });
   });
 
-  it('без declaredIn файл объявления — тоже находка', () => {
+  it('without declaredIn the declaration file is a finding too', () => {
     const { files, hits } = findWireLiterals({ compiler, root, values: ['q:v'] });
     expect(files).toBe(3);
     expect(hits).toContainEqual({ file: 'src/contracts.ts', line: 1, value: 'q:v' });

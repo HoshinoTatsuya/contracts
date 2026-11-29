@@ -21,16 +21,16 @@ import { serializeSnapshot } from './serialize-snapshot';
 import { writeSnapshot } from './write-snapshot';
 
 /**
- * Форматтер по имени — настоящим процессом: поддельные `biome`/`prettier` в
- * `node_modules/.bin` записывают свой каталог запуска и аргументы, падают с
- * кодом или сигналом. Проверяются аргументы каждого форматтера, поиск
- * `node_modules/.bin` вверх по дереву, точный текст каждого отказа. Ветка
- * Windows (`.cmd` через cmd.exe) — подменой `process.platform` и поддельным
- * cmd.exe в `comspec`: он разбирает строку моделью cmd.exe + MSVCRT и
- * запускает обёртку (тот же скрипт POSIX) с разобранным argv.
+ * A formatter by name, as a real process: fake `biome`/`prettier` in
+ * `node_modules/.bin` record their launch directory and arguments, fail with
+ * a code or a signal. Checked are the arguments of every formatter, the lookup of
+ * `node_modules/.bin` up the tree, the exact text of every rejection. The Windows
+ * branch (`.cmd` through cmd.exe) by replacing `process.platform` and with a fake
+ * cmd.exe in `comspec`: it parses the line with the cmd.exe + MSVCRT model and
+ * runs the wrapper (the same POSIX script) with the parsed argv.
  */
 const posix = process.platform === 'win32' ? describe.skip : describe;
-// Реальный путь: форматтер видит каталог запуска без символических ссылок (/var → /private/var на macOS).
+// The real path: the formatter sees the launch directory without symbolic links (/var → /private/var on macOS).
 const root = realpathSync(mkdtempSync(join(tmpdir(), 'contracts-write-snapshot-')));
 afterAll(() => {
   rmSync(root, { recursive: true, force: true });
@@ -54,11 +54,11 @@ const fake = (project: string, name: string, body: string): void => {
   writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`);
   chmodSync(join(bin, name), 0o755);
 };
-// Каталог запуска и аргументы — построчно в файл рядом с node_modules.
+// The launch directory and the arguments, line by line, into a file next to node_modules.
 const RECORD = 'printf "%s\\n" "$PWD" "$@" > "$(dirname "$0")/../../$(basename "$0").args"';
 
-posix('writeSnapshot: форматтер по имени', () => {
-  it('biome — `format --write <путь>`, prettier — `--write <путь>`; запуск из каталога с node_modules, найденного вверх по дереву', () => {
+posix('writeSnapshot: formatter by name', () => {
+  it('biome is `format --write <path>`, prettier is `--write <path>`; launched from the directory with node_modules found up the tree', () => {
     fake('ok', 'biome', RECORD);
     fake('ok', 'prettier', RECORD);
     mkdirSync(join(root, 'ok', 'packages', 'app'), { recursive: true });
@@ -83,7 +83,7 @@ posix('writeSnapshot: форматтер по имени', () => {
     expect(readFileSync(file, 'utf8')).toBe(serializeSnapshot(document));
   });
 
-  it('без форматтера — только запись, даже если рядом есть node_modules/.bin', () => {
+  it('without a formatter: only writing, even if there is node_modules/.bin nearby', () => {
     fake('plain', 'biome', 'exit 9');
     expect(outcome(() => writeSnapshot('s.json', document, { cwd: join(root, 'plain') }))).toBe('ok');
     expect(
@@ -91,38 +91,38 @@ posix('writeSnapshot: форматтер по имени', () => {
     ).toBe('ok');
   });
 
-  it('форматтер упал с кодом — отказ с кодом и его выводом', () => {
-    fake('fail', 'prettier', 'echo "  сломано  " >&2; exit 3');
+  it('the formatter failed with a code: a rejection with the code and its output', () => {
+    fake('fail', 'prettier', 'echo "  broken  " >&2; exit 3');
     expect(
       outcome(() => writeSnapshot('s.json', document, { formatter: 'prettier', cwd: join(root, 'fail') })),
-    ).toBe('ContractDefinitionError: снимок (s.json): форматтер prettier завершился с кодом 3: сломано');
-    fake('quiet', 'prettier', 'echo "в stdout"; exit 4');
+    ).toBe('ContractDefinitionError: snapshot (s.json): formatter prettier exited with code 3: broken');
+    fake('quiet', 'prettier', 'echo "to stdout"; exit 4');
     expect(
       outcome(() => writeSnapshot('s.json', document, { formatter: 'prettier', cwd: join(root, 'quiet') })),
-    ).toBe('ContractDefinitionError: снимок (s.json): форматтер prettier завершился с кодом 4: в stdout');
+    ).toBe('ContractDefinitionError: snapshot (s.json): formatter prettier exited with code 4: to stdout');
     fake('silent', 'prettier', 'exit 5');
     expect(
       outcome(() => writeSnapshot('s.json', document, { formatter: 'prettier', cwd: join(root, 'silent') })),
-    ).toBe('ContractDefinitionError: снимок (s.json): форматтер prettier завершился с кодом 5: ');
+    ).toBe('ContractDefinitionError: snapshot (s.json): formatter prettier exited with code 5: ');
   });
 
-  it('форматтер убит сигналом — отказ с именем сигнала', () => {
-    // Скрипт завершает сам себя; библиотека сигналов не шлёт.
+  it('the formatter was killed by a signal: a rejection with the signal name', () => {
+    // The script ends itself; the library sends no signals.
     fake('signal', 'prettier', 'kill -TERM $$');
     expect(
       outcome(() => writeSnapshot('s.json', document, { formatter: 'prettier', cwd: join(root, 'signal') })),
-    ).toBe('ContractDefinitionError: снимок (s.json): форматтер prettier завершился сигналом SIGTERM: ');
+    ).toBe('ContractDefinitionError: snapshot (s.json): formatter prettier exited with signal SIGTERM: ');
   });
 
-  it('отказы названы снимком и путём: каталог, нет форматтера, не запустился, содержание изменено', () => {
+  it('rejections are named by the snapshot and the path: a directory, no formatter, did not start, content changed', () => {
     mkdirSync(join(root, 'dir', 'snap.json'), { recursive: true });
     expect(outcome(() => writeSnapshot('snap.json', document, { cwd: join(root, 'dir') }))).toBe(
-      'ContractDefinitionError: снимок (snap.json): путь снимка — каталог; укажите файл (contracts.snapshot.json)',
+      'ContractDefinitionError: snapshot (snap.json): the snapshot path is a directory; specify a file (contracts.snapshot.json)',
     );
     expect(
       outcome(() => writeSnapshot('s.json', document, { cwd: join(root, 'dir'), formatter: 'biome' })),
     ).toMatch(
-      /^ContractDefinitionError: снимок \(s\.json\): форматтер biome не найден в node_modules\/\.bin$/,
+      /^ContractDefinitionError: snapshot \(s\.json\): formatter biome is not found in node_modules\/\.bin$/,
     );
     const bin = join(root, 'noexec', 'node_modules', '.bin');
     mkdirSync(bin, { recursive: true });
@@ -130,7 +130,7 @@ posix('writeSnapshot: форматтер по имени', () => {
     chmodSync(join(bin, 'biome'), 0o644);
     expect(
       outcome(() => writeSnapshot('s.json', document, { cwd: join(root, 'noexec'), formatter: 'biome' })),
-    ).toMatch(/^ContractDefinitionError: снимок \(s\.json\): форматтер biome не запустился: /);
+    ).toMatch(/^ContractDefinitionError: snapshot \(s\.json\): formatter biome did not start: /);
     expect(
       outcome(() =>
         writeSnapshot('s.json', document, {
@@ -138,7 +138,7 @@ posix('writeSnapshot: форматтер по имени', () => {
           formatter: (file) => writeFileSync(file, readFileSync(file, 'utf8').replace('"m"', '"n"')),
         }),
       ),
-    ).toBe('ContractDefinitionError: снимок (s.json): форматтер изменил содержание снимка');
+    ).toBe('ContractDefinitionError: snapshot (s.json): the formatter changed the snapshot content');
     expect(
       outcome(() =>
         writeSnapshot('gone.json', document, {
@@ -147,12 +147,12 @@ posix('writeSnapshot: форматтер по имени', () => {
         }),
       ),
     ).toMatch(
-      /^ContractDefinitionError: снимок \(gone\.json\): после форматтера снимок не прочитать: Error: ENOENT: no such file or directory/,
+      /^ContractDefinitionError: snapshot \(gone\.json\): the snapshot cannot be read after the formatter: Error: ENOENT: no such file or directory/,
     );
   });
 });
 
-posix('writeSnapshot: форматтер на Windows (.cmd через cmd.exe)', () => {
+posix('writeSnapshot: formatter on Windows (.cmd through cmd.exe)', () => {
   const fakeCmd = writeFakeCmdExe(root);
   const platform = Object.getOwnPropertyDescriptor(process, 'platform');
   const asWindows = (run: () => void): void => {
@@ -173,7 +173,7 @@ posix('writeSnapshot: форматтер на Windows (.cmd через cmd.exe)'
     }
   };
 
-  it('путь снимка и каталог проекта с %, ^, !, &, пробелами и кавычкой доходят до обёртки буквально (до 0.3.1 — отказ)', () => {
+  it('the snapshot path and the project directory with %, ^, !, &, spaces and a quote reach the wrapper literally (before 0.3.1 a rejection)', () => {
     const project = 'win a&b %USERNAME% ^!(1)';
     fake(project, 'biome.cmd', RECORD);
     const file = 'snap %PATH% ^x "q".json';
@@ -195,7 +195,7 @@ posix('writeSnapshot: форматтер на Windows (.cmd через cmd.exe)'
     ]);
   });
 
-  it('перевод строки в пути — отказ снимка до запуска форматтера', () => {
+  it('a line break in the path is a snapshot rejection before the formatter runs', () => {
     fake('win-nl', 'prettier.cmd', RECORD);
     const before = fakeCmd.calls().length;
     expect(
@@ -205,16 +205,16 @@ posix('writeSnapshot: форматтер на Windows (.cmd через cmd.exe)'
         ),
       ),
     ).toBe(
-      `ContractDefinitionError: снимок (<root>/win-nl/a\nb.json): путь с переводом строки не передать в cmd.exe — переименуйте`,
+      `ContractDefinitionError: snapshot (<root>/win-nl/a\nb.json): a path with a line break cannot be passed to cmd.exe; rename it`,
     );
     expect(fakeCmd.calls()).toHaveLength(before);
   });
 
   /**
-   * DEP0190 Node печатает ОДИН раз на процесс, а процесс jest общий для многих
-   * спек, — поэтому запуск в отдельном процессе node, где `process.platform`
-   * подменён целиком (и для самого Node): при `shell: true` Node собрал бы
-   * строку сам и отдал бы её тому же поддельному cmd.exe.
+   * Node prints DEP0190 ONCE per process, and the jest process is shared by many
+   * specs, so the run happens in a separate node process where `process.platform`
+   * is replaced entirely (for Node itself too): with `shell: true` Node would assemble
+   * the line itself and give it to the same fake cmd.exe.
    */
   const runAsWindowsProcess = (
     cwd: string,
@@ -223,7 +223,7 @@ posix('writeSnapshot: форматтер на Windows (.cmd через cmd.exe)'
     const script = `${tsSourcePreamble()}
 const { writeSnapshot } = require(${JSON.stringify(join(__dirname, 'write-snapshot.ts'))});
 const { parseSnapshot } = require(${JSON.stringify(join(__dirname, 'parse-snapshot.ts'))});
-const document = parseSnapshot(${JSON.stringify(serializeSnapshot(document))}, 'документ');
+const document = parseSnapshot(${JSON.stringify(serializeSnapshot(document))}, 'document');
 const warnings = [];
 process.on('warning', (warning) => warnings.push(warning.code || warning.name));
 Object.defineProperty(process, 'platform', { value: 'win32' });
@@ -237,21 +237,21 @@ try {
 setImmediate(() => process.stdout.write(JSON.stringify({ warnings, error })));
 `;
     const run = spawnSync(process.execPath, ['-e', script], { encoding: 'utf8', timeout: 30_000 });
-    const parsed = JSON.parse(run.stdout || '{"warnings":[],"error":"нет вывода"}') as {
+    const parsed = JSON.parse(run.stdout || '{"warnings":[],"error":"no output"}') as {
       warnings: string[];
       error: string | null;
     };
     return { status: run.status, ...parsed };
   };
 
-  it('отдельный процесс: ни одного предупреждения Node, в т. ч. DEP0190, — аргументы доходят', () => {
+  it('a separate process: not a single Node warning, including DEP0190; the arguments arrive', () => {
     fake('win-proc', 'biome.cmd', RECORD);
     const cwd = join(root, 'win-proc');
     expect(runAsWindowsProcess(cwd, 'with space.json')).toEqual({ status: 0, warnings: [], error: null });
     expect(fakeCmd.calls().at(-1)?.argv).toEqual(['format', '--write', join(cwd, 'with space.json')]);
   });
 
-  it('отдельный процесс: путь с %, ^, & и ! — без предупреждений, путь буквально', () => {
+  it('a separate process: a path with %, ^, & and !: no warnings, the path is literal', () => {
     fake('win-proc2 %USERNAME% &^!', 'biome.cmd', RECORD);
     const cwd = join(root, 'win-proc2 %USERNAME% &^!');
     expect(runAsWindowsProcess(cwd, '%PATH% ^x.json')).toEqual({ status: 0, warnings: [], error: null });

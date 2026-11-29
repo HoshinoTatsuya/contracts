@@ -4,13 +4,13 @@ import { gateChecks } from './gate-checks';
 import { jestRegistrar } from './jest-registrar';
 
 /**
- * Гейт контрактов в спеке проекта: проверки `gateChecks` — как `describe`/`it`
- * (по умолчанию jest; другой раннер — вторым аргументом, например
- * `{ describe, it }` из vitest: тогда `@jest/globals` не загружается вовсе).
+ * The contracts gate in the project spec: the `gateChecks` checks as `describe`/`it`
+ * (jest by default; another runner as the second argument, for example
+ * `{ describe, it }` from vitest: then `@jest/globals` is not loaded at all).
  *
- * Гейт, читающий второй репозиторий, место которому в отдельной джобе CI
- * (CLI `contracts check`), — та, что его ДОБЫВАЕТ: в наборе по умолчанию без
- * второго репозитория он был бы красным всегда, и его бы отключили.
+ * A gate that reads a second repository belongs in a separate CI job
+ * (CLI `contracts check`), the one that OBTAINS it: in the default suite without
+ * the second repository it would always be red, and it would be turned off.
  */
 export function contractsGate(options: ContractsGateOptions, registrar?: TestRegistrar): void {
   const registry = registrar ?? jestRegistrar();

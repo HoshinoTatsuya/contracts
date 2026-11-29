@@ -7,13 +7,13 @@ import { nativeRequire } from './native-require';
 import { selectEngine } from './select-engine';
 
 /**
- * Выбор движка — по фактическому API установленного пакета, и форма API
- * сверяется по списку всего, чем пользуется разбор. API TS 7 помечен
- * нестабильным (7.1 уже переложил входы и сменил открытие проекта): если
- * форма поменяется снова, отказ обязан назвать, ЧЕГО нет и у какой версии, а
- * не упасть `TypeError` посреди разбора. Подделки строятся из настоящих
- * модулей установленных версий с одним снятым членом — так каждый пункт
- * списка проверен на «замечает пропажу».
+ * The engine is chosen by the actual API of the installed package, and the API shape
+ * is checked against the list of everything parsing uses. The TS 7 API is marked
+ * unstable (7.1 already moved the entries and changed how a project is opened): if
+ * the shape changes again, the rejection must name WHAT is missing and in which version, and
+ * not fail with a `TypeError` in the middle of parsing. The fakes are built from the real
+ * modules of the installed versions with one member removed, so every item of the
+ * list is checked for "notices the loss".
  */
 const load = nativeRequire(join(process.cwd(), 'package.json'));
 const installed = (name: string): { version: string; directory: string } => {
@@ -26,11 +26,11 @@ const refusal = (run: () => unknown): string => {
   } catch (error) {
     return error instanceof TypeScriptCompilerError
       ? `${error.name}: ${error.message}`
-      : `ЧУЖОЙ ОТКАЗ: ${String(error)}`;
+      : `FOREIGN REJECTION: ${String(error)}`;
   }
-  return 'ОТКАЗА НЕТ';
+  return 'NO REJECTION';
 };
-/** Модуль с заменёнными членами (undefined — член снят), остальное — настоящее. */
+/** A module with replaced members (undefined means the member is removed), the rest is real. */
 const patched = (module: unknown, changes: Readonly<Record<string, unknown>>): unknown => {
   const copy: Record<string, unknown> = { ...(module as Record<string, unknown>) };
   for (const [key, value] of Object.entries(changes)) {
@@ -42,7 +42,7 @@ const patched = (module: unknown, changes: Readonly<Record<string, unknown>>): u
   }
   return copy;
 };
-/** Прототип класса без одного члена: у TS 7 методы проверки типов — члены прототипа (у 7.1 — геттеры). */
+/** A class prototype without one member: in TS 7 type checker methods are prototype members (in 7.1, getters). */
 const withoutMember = (owner: unknown, member: string): unknown => {
   const prototype = (owner as { prototype: object }).prototype;
   const names = new Set<string>();
@@ -61,8 +61,8 @@ const withoutMember = (owner: unknown, member: string): unknown => {
   return fake;
 };
 
-describe('выбор движка по API установленного typescript', () => {
-  it.each(COMPILERS)('%s (%s): движок по форме API и версия пакета', (compiler, version) => {
+describe('engine choice by the API of the installed typescript', () => {
+  it.each(COMPILERS)('%s (%s): the engine by the API shape and the package version', (compiler, version) => {
     const engine = loadTypeScript(compiler);
     expect({
       api: engine.compiler.api,
@@ -74,7 +74,7 @@ describe('выбор движка по API установленного typescri
     expect(engine.compiler.directory).toBe(installed(compiler).directory);
   });
 
-  it('7.0 — раскладка unstable/*, 7.1 — корневые входы: у каждой версии найдена своя', () => {
+  it('7.0 has the unstable/* layout, 7.1 root entries: each version finds its own', () => {
     const seen: Record<string, string[]> = { 'typescript-7': [], 'typescript-7-1': [] };
     for (const name of Object.keys(seen)) {
       selectEngine(
@@ -107,40 +107,42 @@ describe('выбор движка по API установленного typescri
   describe.each([
     ['typescript-7', '/unstable'],
     ['typescript-7-1', ''],
-  ])('%s: снятый член API — отказ с его именем', (name, prefix) => {
+  ])('%s: a removed API member is a rejection with its name', (name, prefix) => {
     const real = (path: string): unknown => load(`${name}${prefix}/${path}`);
     const select = (replace: Readonly<Record<string, unknown>>): string =>
       refusal(() => selectEngine(name, (id) => (id in replace ? replace[id] : load(id)), installed(name)));
     const sync = `${name}${prefix}/sync`;
 
-    it('метод проверки типов', () => {
+    it('a type checker method', () => {
       expect(
         select({
           [sync]: patched(real('sync'), {
             Checker: withoutMember((real('sync') as { Checker: unknown }).Checker, 'getTypeAtLocation'),
           }),
         }),
-      ).toMatch(/: форма API не узнана — нет Checker\.getTypeAtLocation$/);
+      ).toMatch(/: the API shape is not recognized: missing Checker\.getTypeAtLocation$/);
     });
 
-    it('способ открыть проект', () => {
+    it('the way to open a project', () => {
       const open = prefix === '' ? 'createSnapshot' : 'updateSnapshot';
       expect(
         select({
           [sync]: patched(real('sync'), { API: withoutMember((real('sync') as { API: unknown }).API, open) }),
         }),
-      ).toMatch(new RegExp(`: форма API не узнана — нет API\\.${open}$`));
+      ).toMatch(new RegExp(`: the API shape is not recognized: missing API\\.${open}$`));
     });
 
-    it('флаг типа и признак ошибки компилятора', () => {
+    it('a type flag and the compiler error marker', () => {
       const flags = { ...(real('sync') as { TypeFlags: Record<string, number> }).TypeFlags };
       delete flags.TemplateLiteral;
       expect(select({ [sync]: patched(real('sync'), { TypeFlags: flags, isErrorType: undefined }) })).toMatch(
-        new RegExp(`: форма API не узнана — нет ${sync}\\.isErrorType, TypeFlags\\.TemplateLiteral$`),
+        new RegExp(
+          `: the API shape is not recognized: missing ${sync}\\.isErrorType, TypeFlags\\.TemplateLiteral$`,
+        ),
       );
     });
 
-    it('проверка вида узла и вид узла', () => {
+    it('a node kind check and a node kind', () => {
       const ast = real('ast') as { SyntaxKind: Record<string, number> };
       const kinds = { ...ast.SyntaxKind };
       delete kinds.AsteriskAsteriskToken;
@@ -151,13 +153,13 @@ describe('выбор движка по API установленного typescri
         }),
       ).toMatch(
         new RegExp(
-          `: форма API не узнана — нет SyntaxKind\\.AsteriskAsteriskToken, ${name}${prefix}/ast/is\\.isTypeAssertion$`,
+          `: the API shape is not recognized: missing SyntaxKind\\.AsteriskAsteriskToken, ${name}${prefix}/ast/is\\.isTypeAssertion$`,
         ),
       );
     });
   });
 
-  it('7.1: без слоя файловой системы — отказ с именем входа', () => {
+  it('7.1: without the file system layer: a rejection with the entry name', () => {
     expect(
       refusal(() =>
         selectEngine(
@@ -166,10 +168,10 @@ describe('выбор движка по API установленного typescri
           installed('typescript-7-1'),
         ),
       ),
-    ).toMatch(/: форма API не узнана — нет typescript-7-1\/fs\.createFileSystemLayer$/);
+    ).toMatch(/: the API shape is not recognized: missing typescript-7-1\/fs\.createFileSystemLayer$/);
   });
 
-  it('5.9: JS API без проверки вида узла или флага — отказ с именем', () => {
+  it('5.9: a JS API without a node kind check or a flag: a rejection with the name', () => {
     const ts = load('typescript') as Record<string, unknown>;
     expect(
       refusal(() =>
@@ -180,12 +182,12 @@ describe('выбор движка по API установленного typescri
         ),
       ),
     ).toMatch(
-      /^TypeScriptCompilerError: typescript 5\.9\.\d+ \(.+\): форма API не узнана — нет typescript\.isSatisfiesExpression, ElementFlags\.Variable$/,
+      /^TypeScriptCompilerError: typescript 5\.9\.\d+ \(.+\): the API shape is not recognized: missing typescript\.isSatisfiesExpression, ElementFlags\.Variable$/,
     );
   });
 
-  it('ни JS API, ни известной раскладки TS 7 — отказ со списком искомого', () => {
-    const missing = Object.assign(new Error('нет входа'), { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' });
+  it('neither a JS API nor a known TS 7 layout: a rejection with the list of what was looked for', () => {
+    const missing = Object.assign(new Error('no entry'), { code: 'ERR_PACKAGE_PATH_NOT_EXPORTED' });
     expect(
       refusal(() =>
         selectEngine(
@@ -200,11 +202,11 @@ describe('выбор движка по API установленного typescri
         ),
       ),
     ).toBe(
-      'TypeScriptCompilerError: typescript 8.0.0 (/pkg): форма API не узнана — нет createProgram (TypeScript 5.9/6.x), typescript/sync (TypeScript 7), typescript/unstable/sync (TypeScript 7)',
+      'TypeScriptCompilerError: typescript 8.0.0 (/pkg): the API shape is not recognized: missing createProgram (TypeScript 5.9/6.x), typescript/sync (TypeScript 7), typescript/unstable/sync (TypeScript 7)',
     );
   });
 
-  it('вход есть, но не загрузился (синтаксис, require(esm) с await) — отказ «не загрузился», а не «не узнали»', () => {
+  it('the entry exists but did not load (syntax, require(esm) with await): a "did not load" rejection, not "not recognized"', () => {
     expect(
       refusal(() =>
         selectEngine(
@@ -219,7 +221,7 @@ describe('выбор движка по API установленного typescri
         ),
       ),
     ).toBe(
-      'TypeScriptCompilerError: typescript 7.9.0 (/pkg): вход typescript/sync не загрузился: Error: top-level await',
+      'TypeScriptCompilerError: typescript 7.9.0 (/pkg): entry typescript/sync did not load: Error: top-level await',
     );
   });
 });

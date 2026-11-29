@@ -12,11 +12,11 @@ import { diffShapes } from './diff-shapes';
 import { validateAgainstShape } from './validate-against-shape';
 
 /**
- * Края сверки, где вердикт расходился с настоящим разбором zod: кортежи
- * (хвост, необязательные члены, длины), дата за 9999 годом, первый
- * подошедший вариант объединения, значения словаря `undefined`, текст причины
- * непрозрачного узла, число писателя-TypeScript. Каждый «совместимо»
- * сверяется с фактом `safeParse(JSON(payload))`.
+ * Comparison edges where the verdict diverged from the real zod parse: tuples
+ * (the rest, optional members, lengths), a date after year 9999, the first
+ * matching union variant, record values `undefined`, the reason text
+ * of an opaque node, a TypeScript writer number. Every "compatible"
+ * is checked against the fact `safeParse(JSON(payload))`.
  */
 type Mode = 'compatible' | 'aligned';
 const outcomeOf = (writer: Shape, reader: Shape, mode: Mode = 'compatible', extra?: 'unchecked') =>
@@ -28,48 +28,48 @@ const outcomeOf = (writer: Shape, reader: Shape, mode: Mode = 'compatible', extr
 const verdict = (writer: Shape, reader: Shape, mode: Mode = 'compatible'): string => {
   const outcome = outcomeOf(writer, reader, mode);
   return outcome.violations.length > 0
-    ? 'нарушение'
+    ? 'violation'
     : outcome.unproven.length > 0
-      ? 'не доказано'
-      : 'совместимо';
+      ? 'not proven'
+      : 'compatible';
 };
 const zodVerdict = (writer: z.ZodType, reader: z.ZodType, mode: Mode = 'compatible') =>
   verdict(shapeFromZod(writer), shapeFromZod(reader), mode);
 const accepted = (schema: z.ZodType, value: unknown): boolean =>
   schema.safeParse(JSON.parse(JSON.stringify(value))).success;
 
-describe('кортежи: длины и позиции, которые вправе прислать писатель', () => {
-  it('хвост писателя против необязательного члена читателя', () => {
+describe('tuples: lengths and positions the writer may send', () => {
+  it('the writer rest against an optional reader member', () => {
     const writer = z.tuple([z.string()], z.number());
     const reader = z.tuple([z.string(), z.string().optional()], z.number());
     expect(accepted(reader, ['a', 1])).toBe(false);
-    expect(zodVerdict(writer, reader)).toBe('нарушение');
+    expect(zodVerdict(writer, reader)).toBe('violation');
   });
 
-  it('необязательный последний член писателя против обязательного у читателя', () => {
+  it('an optional last writer member against a required one on the reader', () => {
     const writer = z.tuple([z.null().optional()]);
     const reader = z.tuple([z.null()]);
     expect(writer.safeParse([]).success).toBe(true);
     expect(accepted(reader, [])).toBe(false);
-    expect(zodVerdict(writer, reader)).toBe('нарушение');
+    expect(zodVerdict(writer, reader)).toBe('violation');
   });
 
-  it('лишний член читателя, которого писатель не шлёт, — не «совместимо» молча', () => {
+  it('an extra reader member that the writer does not send is not silently "compatible"', () => {
     const reader = z.tuple([z.string(), z.unknown().pipe(z.boolean())]);
     expect(accepted(reader, ['a'])).toBe(false);
-    expect(zodVerdict(z.tuple([z.string()]), reader)).not.toBe('совместимо');
+    expect(zodVerdict(z.tuple([z.string()]), reader)).not.toBe('compatible');
   });
 
-  it('контроль: необязательные члены читателя сверх длины писателя — совместимо', () => {
+  it('control: optional reader members beyond the writer length are compatible', () => {
     const reader = z.tuple([z.string(), z.number().optional()]);
     expect(accepted(reader, ['a'])).toBe(true);
-    expect(zodVerdict(z.tuple([z.string()]), reader)).toBe('совместимо');
+    expect(zodVerdict(z.tuple([z.string()]), reader)).toBe('compatible');
     expect(zodVerdict(z.tuple([z.string(), z.number()]), z.tuple([z.string()], z.number()))).toBe(
-      'совместимо',
+      'compatible',
     );
   });
 
-  it('писатель длиннее, чем принимает читатель, — нарушение tuple-length', () => {
+  it('the writer is longer than the reader accepts: a tuple-length violation', () => {
     const outcome = outcomeOf(
       shapeFromZod(z.tuple([z.string(), z.number()])),
       shapeFromZod(z.tuple([z.string()])),
@@ -78,21 +78,21 @@ describe('кортежи: длины и позиции, которые впра�
   });
 });
 
-describe('дата писателя по JSON', () => {
-  it('год вне 0000–9999 даёт расширенный год: против z.iso.datetime() — не «совместимо»', () => {
+describe('writer date over JSON', () => {
+  it('a year outside 0000–9999 gives the extended year: against z.iso.datetime() it is not "compatible"', () => {
     const reader = z.iso.datetime();
     expect(accepted(reader, new Date(8.64e15))).toBe(false);
-    expect(zodVerdict(z.date(), reader)).toBe('не доказано');
+    expect(zodVerdict(z.date(), reader)).toBe('not proven');
   });
 
-  it('контроль: строка без ограничений и coerce.date принимают любую дату', () => {
-    expect(zodVerdict(z.date(), z.string())).toBe('совместимо');
-    expect(zodVerdict(z.date(), z.coerce.date())).toBe('совместимо');
-    expect(zodVerdict(z.iso.datetime(), z.coerce.date())).toBe('совместимо');
-    expect(zodVerdict(z.date(), z.string().max(10))).toBe('нарушение');
+  it('control: a string without constraints and coerce.date accept any date', () => {
+    expect(zodVerdict(z.date(), z.string())).toBe('compatible');
+    expect(zodVerdict(z.date(), z.coerce.date())).toBe('compatible');
+    expect(zodVerdict(z.iso.datetime(), z.coerce.date())).toBe('compatible');
+    expect(zodVerdict(z.date(), z.string().max(10))).toBe('violation');
   });
 
-  it('дата против даты (z.date) — json-lossy, в том числе в объединении с null', () => {
+  it('date against date (z.date) is json-lossy, including in a union with null', () => {
     const codes = (reader: z.ZodType): string[] =>
       outcomeOf(shapeFromZod(z.date()), shapeFromZod(reader)).violations.map((finding) => finding.code);
     expect(codes(z.date())).toEqual([FINDING_CODE.jsonLossy]);
@@ -100,82 +100,82 @@ describe('дата писателя по JSON', () => {
   });
 });
 
-describe('объединение читателя: zod отдаёт первый подошедший вариант', () => {
+describe('reader union: zod returns the first matching variant', () => {
   const writer = z.object({ a: z.string(), b: z.number() });
   const reader = z.union([z.object({ a: z.string() }), z.object({ a: z.string(), b: z.number() })]);
 
-  it('aligned: вариант-подмножество выбросит b — не доказано', () => {
+  it('aligned: a subset variant will drop b: not proven', () => {
     expect(reader.parse({ a: 'x', b: 1 })).toEqual({ a: 'x' });
-    expect(zodVerdict(writer, reader, 'aligned')).toBe('не доказано');
+    expect(zodVerdict(writer, reader, 'aligned')).toBe('not proven');
   });
 
-  it('compatible: то же — замечание field-unread, вердикт зелёный', () => {
+  it('compatible: the same is a field-unread note, the verdict is green', () => {
     const outcome = outcomeOf(shapeFromZod(writer), shapeFromZod(reader));
     expect([outcome.violations.length, outcome.unproven.length]).toEqual([0, 0]);
     expect(outcome.notes.map((finding) => finding.code)).toContain(FINDING_CODE.fieldUnread);
   });
 
-  it('контроль: размеченное объединение — выбор по метке, без сомнений', () => {
+  it('control: a discriminated union chooses by the tag, without doubt', () => {
     const tagged = z.discriminatedUnion('t', [
       z.object({ t: z.literal('a'), x: z.string() }),
       z.object({ t: z.literal('b'), x: z.string(), y: z.number() }),
     ]);
     expect(zodVerdict(z.object({ t: z.literal('b'), x: z.string(), y: z.number() }), tagged, 'aligned')).toBe(
-      'совместимо',
+      'compatible',
     );
   });
 });
 
-describe('литералы, словари, массивы и объекты против других видов', () => {
-  it('литерал true против строки — type-changed (не только булево принимает true)', () => {
+describe('literals, records, arrays and objects against other kinds', () => {
+  it('literal true against a string is type-changed (not only boolean accepts true)', () => {
     expect(
       outcomeOf(shapeFromZod(z.literal(true)), shapeFromZod(z.string())).violations.map((f) => f.code),
     ).toEqual([FINDING_CODE.typeChanged]);
-    expect(zodVerdict(z.literal(true), z.boolean())).toBe('совместимо');
+    expect(zodVerdict(z.literal(true), z.boolean())).toBe('compatible');
   });
 
-  it('словарь писателя против объекта с обязательным полем — нарушение', () => {
+  it('a writer record against an object with a required field is a violation', () => {
     const reader = z.object({ a: z.number(), b: z.number().optional() });
     expect(accepted(reader, {})).toBe(false);
-    expect(zodVerdict(z.record(z.string(), z.number()), reader)).toBe('нарушение');
+    expect(zodVerdict(z.record(z.string(), z.number()), reader)).toBe('violation');
     expect(zodVerdict(z.record(z.string(), z.number()), z.object({ b: z.number().optional() }))).toBe(
-      'совместимо',
+      'compatible',
     );
   });
 
-  it('объект писателя против словаря: каждое поле — значением словаря', () => {
+  it('a writer object against a record: every field as a record value', () => {
     const reader = z.record(z.string(), z.number());
     expect(accepted(reader, { a: 'x' })).toBe(false);
-    expect(zodVerdict(z.object({ a: z.string() }), reader)).toBe('нарушение');
-    expect(zodVerdict(z.object({ a: z.number() }), reader)).toBe('совместимо');
+    expect(zodVerdict(z.object({ a: z.string() }), reader)).toBe('violation');
+    expect(zodVerdict(z.object({ a: z.number() }), reader)).toBe('compatible');
   });
 
-  it('массив: писатель min(3) против читателя min(2) — совместимо, min(1) против min(2) — нарушение', () => {
-    expect(zodVerdict(z.array(z.number()).min(3), z.array(z.number()).min(2))).toBe('совместимо');
-    expect(zodVerdict(z.array(z.number()).min(1), z.array(z.number()).min(2))).toBe('нарушение');
+  it('array: writer min(3) against reader min(2) is compatible, min(1) against min(2) is a violation', () => {
+    expect(zodVerdict(z.array(z.number()).min(3), z.array(z.number()).min(2))).toBe('compatible');
+    expect(zodVerdict(z.array(z.number()).min(1), z.array(z.number()).min(2))).toBe('violation');
   });
 
-  it('значение словаря undefined по JSON пропадает — не нарушение', () => {
+  it('a record value undefined disappears over JSON: not a violation', () => {
     const reader = z.record(z.string(), z.string());
     expect(accepted(reader, { a: 'x', b: undefined })).toBe(true);
-    expect(zodVerdict(z.record(z.string(), z.string().optional()), reader)).toBe('совместимо');
+    expect(zodVerdict(z.record(z.string(), z.string().optional()), reader)).toBe('compatible');
     expect(zodVerdict(z.object({ a: z.string() }).catchall(z.string().optional()), reader)).toBe(
-      'совместимо',
+      'compatible',
     );
   });
 });
 
-describe('образец писателя против формы читателя', () => {
-  it('число ниже минимума читателя — отклонение с путём', () => {
+describe('writer example against the reader shape', () => {
+  it('a number below the reader minimum is an issue with a path', () => {
     expect(validateAgainstShape({ a: 1 }, shapeFromZod(z.object({ a: z.number().min(5) })))).toEqual([
-      { path: 'a', message: 'меньше 5' },
+      { path: 'a', message: 'less than 5' },
     ]);
     expect(validateAgainstShape({ a: 5 }, shapeFromZod(z.object({ a: z.number().min(5) })))).toEqual([]);
   });
 });
 
-describe('зеркало: кортежи сверяются по членам', () => {
-  it('[строка] против [число] — различие на члене', () => {
+describe('mirror: tuples are compared by members', () => {
+  it('[string] against [number]: a difference on the member', () => {
     expect(
       diffShapes(shapeFromZod(z.tuple([z.string()])), shapeFromZod(z.tuple([z.number()])), {
         contract: 'c',
@@ -184,7 +184,7 @@ describe('зеркало: кортежи сверяются по членам', 
   });
 });
 
-describe('текст причины непрозрачного узла — не изменение контракта', () => {
+describe('the reason text of an opaque node is not a contract change', () => {
   const opaque = (reason: string): Shape => ({
     kind: 'object',
     unknownKeys: 'strip',
@@ -206,12 +206,12 @@ describe('текст причины непрозрачного узла — не
     },
   });
 
-  it('checkEvolution: другая формулировка причины — ни version-not-bumped, ни not-proven', () => {
-    const verdictAfter = checkEvolution(document('кодек (stringbool)'), document('stringbool: кодек'));
+  it('checkEvolution: a different reason wording gives neither version-not-bumped nor not-proven', () => {
+    const verdictAfter = checkEvolution(document('codec (stringbool)'), document('stringbool: codec'));
     expect([verdictAfter.violations, verdictAfter.unproven]).toEqual([[], []]);
   });
 
-  it('контроль: изменилась граница — version-not-bumped', () => {
+  it('control: the bound changed: version-not-bumped', () => {
     const changed = document('x');
     const next = {
       ...changed,
@@ -227,7 +227,7 @@ describe('текст причины непрозрачного узла — не
     );
   });
 
-  it('зеркало: копии отличаются только текстом причины — без mirror-difference', () => {
+  it('mirror: the copies differ only in the reason text: no mirror-difference', () => {
     expect(diffShapes(opaque('a'), opaque('b'), { contract: 'c' }).map((finding) => finding.code)).toEqual([
       'not-proven',
       'not-proven',
@@ -235,8 +235,8 @@ describe('текст причины непрозрачного узла — не
   });
 });
 
-describe('писатель — тип TypeScript: number допускает NaN', () => {
-  it('замечание json-lossy против читателя-числа, вердикт не портит', () => {
+describe('the writer is a TypeScript type: number allows NaN', () => {
+  it('a json-lossy note against a number reader, the verdict is not spoiled', () => {
     const outcome = outcomeOf({ kind: 'number' }, { kind: 'number' }, 'compatible', 'unchecked');
     expect([outcome.violations.length, outcome.unproven.length]).toEqual([0, 0]);
     expect(outcome.notes.map((finding) => finding.code)).toEqual([FINDING_CODE.jsonLossy]);
@@ -244,8 +244,8 @@ describe('писатель — тип TypeScript: number допускает NaN'
   });
 });
 
-describe('снимки двух сторон: сверка по-прежнему адресна', () => {
-  it('compareSnapshots с одинаковыми контрактами — совместимо, без шума от поля версии', () => {
+describe('snapshots of two sides: the comparison is still addressed', () => {
+  it('compareSnapshots with identical contracts is compatible, without noise from the version field', () => {
     const contract = () =>
       defineContract({
         name: 'c',
@@ -261,8 +261,8 @@ describe('снимки двух сторон: сверка по-прежнему
   });
 });
 
-describe('одинаковая запись не доказывает одинаковое поведение, если внутри функция', () => {
-  it('default вокруг transform у обеих копий — не «совместимо» по записи', () => {
+describe('the same record does not prove the same behaviour if there is a function inside', () => {
+  it('default around transform in both copies is not "compatible" by record', () => {
     const make = () =>
       z.object({
         a: z
@@ -270,10 +270,10 @@ describe('одинаковая запись не доказывает одина
           .transform((value) => value.length)
           .default(1 as never),
       });
-    expect(zodVerdict(make(), make())).not.toBe('совместимо');
+    expect(zodVerdict(make(), make())).not.toBe('compatible');
   });
 
-  it('default вокруг z.unknown().pipe(объединение) — сверяется само объединение', () => {
+  it('default around z.unknown().pipe(union): the union itself is compared', () => {
     const du = (tags: readonly string[]) =>
       z.discriminatedUnion(
         'k',
@@ -292,42 +292,42 @@ describe('одинаковая запись не доказывает одина
         .default({ k: 'p' } as never),
     });
     expect(accepted(reader, { a: { k: 'r' } })).toBe(false);
-    expect(zodVerdict(writer, reader)).toBe('нарушение');
+    expect(zodVerdict(writer, reader)).toBe('violation');
   });
 });
 
-describe('требуемая длина кортежа — по поведению zod, а не по тому, принимает ли член undefined', () => {
-  it('[unknown?] против [unknown] и против массива из одного — писатель вправе прислать []', () => {
+describe('the required tuple length follows the zod behaviour, not whether a member accepts undefined', () => {
+  it('[unknown?] against [unknown] and against an array of one: the writer may send []', () => {
     const writer = z.tuple([z.unknown().optional()]);
     expect(writer.safeParse([]).success).toBe(true);
     expect(accepted(z.tuple([z.unknown()]), [])).toBe(z.tuple([z.unknown()]).safeParse([]).success);
     if (!z.tuple([z.unknown()]).safeParse([]).success) {
-      expect(zodVerdict(writer, z.tuple([z.unknown()]))).toBe('нарушение');
+      expect(zodVerdict(writer, z.tuple([z.unknown()]))).toBe('violation');
     }
-    expect(zodVerdict(writer, z.array(z.unknown()).min(1).max(1))).toBe('нарушение');
-    expect(zodVerdict(writer, writer)).toBe('совместимо');
+    expect(zodVerdict(writer, z.array(z.unknown()).min(1).max(1))).toBe('violation');
+    expect(zodVerdict(writer, writer)).toBe('compatible');
   });
 
-  it('[unknown] с хвостом zod принимает и пустым — писатель вправе прислать [], читатель min(1) его отвергнет', () => {
+  it('[unknown] with a rest is accepted by zod even empty: the writer may send [], a reader with min(1) rejects it', () => {
     const writer = z.tuple([z.unknown()], z.boolean());
     expect(writer.safeParse([]).success).toBe(true);
     expect(accepted(z.array(z.unknown()).min(1), [])).toBe(false);
-    expect(zodVerdict(writer, z.array(z.unknown()).min(1))).toBe('нарушение');
+    expect(zodVerdict(writer, z.array(z.unknown()).min(1))).toBe('violation');
   });
 
-  it('образец короче требуемого — отклонение', () => {
+  it('an example shorter than required is an issue', () => {
     expect(validateAgainstShape([], shapeFromZod(z.tuple([z.unknown()])))).toEqual(
       z.tuple([z.unknown()]).safeParse([]).success
         ? []
-        : [{ path: '', message: 'элементов 0, кортеж требует не меньше 1' }],
+        : [{ path: '', message: '0 elements, the tuple requires at least 1' }],
     );
   });
 });
 
-describe('формат с выражением проверяется и образцом', () => {
-  it('строка, не проходящая выражение uuid, — отклонение образца', () => {
+describe('a format with an expression is checked by an example too', () => {
+  it('a string that does not pass the uuid expression is an example issue', () => {
     expect(validateAgainstShape('x1', shapeFromZod(z.uuid())).map((issue) => issue.message)).toEqual([
-      'не проходит формат uuid',
+      'does not pass format uuid',
     ]);
     expect(validateAgainstShape('00000000-0000-0000-0000-000000000000', shapeFromZod(z.uuid()))).toEqual([]);
   });

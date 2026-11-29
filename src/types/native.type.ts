@@ -1,10 +1,10 @@
 import type ts from 'typescript';
 
 /**
- * Минимальная форма синхронного API TypeScript 7, которой пользуется адаптер.
- * Свои типы, а не декларации пакета: те — ESM для другой версии компилятора и
- * меняются между минорами (API помечен нестабильным). Узлы дерева — той же
- * формы, что у 5.9/6.x, поэтому описаны типами 5.9.
+ * The minimal shape of the synchronous TypeScript 7 API that the adapter uses.
+ * Our own types, not the package declarations: those are ESM for another compiler version and
+ * change between minors (the API is marked unstable). Tree nodes have the same
+ * shape as in 5.9/6.x, so they are described by 5.9 types.
  */
 export declare namespace Native {
   type Guard = (node: unknown) => boolean;

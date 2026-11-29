@@ -4,22 +4,22 @@ import type { RuntimeReader } from './runtime-reader.type';
 import type { SnapshotDocument } from './snapshot-document.type';
 import type { SnapshotFormatter } from './snapshot-formatter.type';
 
-/** Настройки гейта контрактов для jest. */
+/** The contracts gate options for jest. */
 export interface ContractsGateOptions {
-  /** Заголовок `describe` (по умолчанию «контракты»). */
+  /** The `describe` title ("contracts" by default). */
   readonly title?: string;
-  /** Корень репозитория: от него считаются `committed` и запуск форматтера. */
+  /** The repository root: `committed` and the formatter run are counted from it. */
   readonly root: string;
-  /** Снимок своей стороны, собранный из кода (`createSnapshot`). */
+  /** Our side's snapshot built from the code (`createSnapshot`). */
   readonly snapshot: () => SnapshotDocument;
-  /** Закоммиченный снимок (путь от корня). `CONTRACTS_UPDATE=1` его переписывает. */
+  /** The committed snapshot (a path from the root). `CONTRACTS_UPDATE=1` rewrites it. */
   readonly committed: string;
   readonly formatter?: SnapshotFormatter;
-  /** Нижняя граница числа контрактов в снимке: «совпало» на пустом снимке ничего не доказывает. */
+  /** The lower bound of the number of contracts in the snapshot: "matched" on an empty snapshot proves nothing. */
   readonly minContracts: number;
-  /** Прежний снимок своей стороны (ветка по умолчанию, развёрнутая ревизия) — проверка изменения. */
+  /** The previous snapshot of our side (the default branch, the deployed revision): the change check. */
   readonly previous?: { readonly source: PeerSource; readonly known?: Readonly<Record<string, string>> };
-  /** Другие стороны: откуда снимок, режим, известные расхождения с причиной. */
+  /** Other sides: where the snapshot comes from, the mode, known divergences with a reason. */
   readonly peers?: ReadonlyArray<{
     readonly name: string;
     readonly source: PeerSource;
@@ -28,10 +28,10 @@ export interface ContractsGateOptions {
     readonly only?: readonly string[];
   }>;
   /**
-   * Свои контракты на рантайме: образцы писателей другой стороны разбираются
-   * НАСТОЯЩЕЙ схемой читателя — с `refine`, которых в снимке нет.
+   * Our own contracts at runtime: the other side's writer examples are parsed by
+   * the REAL reader schema, with the `refine`s that the snapshot does not have.
    */
   readonly runtime?: readonly RuntimeReader[];
-  /** Наименьшая длина причины известного расхождения (по умолчанию 30). */
+  /** The minimum length of a known divergence reason (30 by default). */
   readonly minReasonLength?: number;
 }

@@ -3,31 +3,31 @@ import { stableJson } from '../shape/stable-json';
 import type { ZodDef } from '../types/zod-def.type';
 
 /**
- * Формат строки в снимке — имя, параметры И то, чем он проверяется: `uuid`
- * и `uuid{"version":"v4"}`, `datetime{"offset":true,"precision":0}`,
- * `url{"protocol":"/^https$/"}` — разные правила, и одно имя на оба давало
- * «совместимо» там, где читатель отвергает.
+ * A string format in the snapshot is the name, the parameters AND what checks it: `uuid`
+ * and `uuid{"version":"v4"}`, `datetime{"offset":true,"precision":0}`,
+ * `url{"protocol":"/^https$/"}` are different rules, and one name for both gave
+ * "compatible" where the reader rejects.
  *
- * Регулярное выражение формата (`pattern`) пишется ВСЕГДА, в том числе
- * умолчание zod: оно меняется от минора к минору (`ulid` 4.4 → 4.6, `cuid`,
- * `emoji`, `e164`), и стороны на разных минорах zod принимают разное при
- * одинаковом имени. Встроенный формат, который zod проверяет ещё и функцией
- * (`url`, `jwt`, `ipv6`, `cidrv6`, `base64`, `iban`…), выражением не
- * описывается — в запись идёт версия zod (`"zod":"4.6.5"`): другая версия —
- * «не доказано», а не молчаливое «совместимо». Обновление zod поэтому может
- * изменить снимок — это изменение приёма, его видно в диффе.
+ * The regular expression of a format (`pattern`) is ALWAYS written, including
+ * the zod default: it changes from minor to minor (`ulid` 4.4 → 4.6, `cuid`,
+ * `emoji`, `e164`), and sides on different zod minors accept different things with
+ * the same name. A built-in format that zod also checks with a function
+ * (`url`, `jwt`, `ipv6`, `cidrv6`, `base64`, `iban`…) is not described by an
+ * expression: the zod version goes into the record (`"zod":"4.6.5"`): another version is
+ * "not proven", not a silent "compatible". So a zod update may
+ * change the snapshot: it is a change of acceptance, and it is visible in the diff.
  *
- * Параметры по умолчанию (`false`, `null`, нет значения) и служебные поля
- * описания (`checks` цепочки, `when`, `error`…) в запись не попадают.
- * Свой формат `z.stringFormat(имя, функция)` — `opaque`: что функция
- * принимает, снимок не знает, а встроенное имя её не прячет.
+ * Default parameters (`false`, `null`, no value) and service fields of the
+ * description (`checks` of a chain, `when`, `error`…) do not go into the record.
+ * A custom format `z.stringFormat(name, function)` is `opaque`: the snapshot does not know what the function
+ * accepts, and a built-in name does not hide it.
  */
 export function formatDescriptor(
   check: ZodDef,
   instance?: unknown,
   zodVersion?: string,
 ): { readonly format: string; readonly opaque: boolean } {
-  // Встроенные форматы, которые zod проверяет ТОЛЬКО выражением: выражение в записи описывает их целиком.
+  // Built-in formats that zod checks ONLY by an expression: the expression in the record describes them entirely.
   const patternOnly = new Set([
     'email',
     'emoji',
@@ -80,20 +80,20 @@ export function formatDescriptor(
     params[key] = value instanceof RegExp ? patternLiteral(value.source, value.flags) : value;
   }
   const traits = (instance as { _zod?: { traits?: unknown } } | undefined)?._zod?.traits;
-  // Формат, собранный через stringFormat (свой — или встроенный hostname/hex): описан своим выражением или функцией.
+  // A format assembled through stringFormat (a custom one, or the built-in hostname/hex): described by its expression or function.
   const custom = traits instanceof Set && traits.has('$ZodCustomStringFormat');
   const pattern = check.pattern instanceof RegExp ? check.pattern : undefined;
   if (pattern !== undefined) {
     params.pattern = patternLiteral(pattern.source, pattern.flags);
   }
   if (!custom && !patternOnly.has(format) && !hash) {
-    params.zod = zodVersion ?? 'неизвестна';
+    params.zod = zodVersion ?? 'unknown';
   }
   const callable = (value: unknown): boolean => typeof value === 'function' || typeof value === 'symbol';
   const shown = Object.fromEntries(Object.entries(params).filter(([, value]) => !callable(value)));
   return {
     format: Object.keys(shown).length === 0 ? format : `${format}${stableJson(shown)}`,
-    // Своя функция проверки и параметр-функция — вне снимка.
+    // A custom check function and a function parameter stay outside the snapshot.
     opaque: (custom && pattern === undefined) || Object.values(params).some(callable),
   };
 }

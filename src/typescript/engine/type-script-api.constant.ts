@@ -1,11 +1,11 @@
 import { deepFreeze } from '../../deep-freeze';
 
 /**
- * Что разбор берёт из компилятора, кроме проверок вида узла: имена флагов и
- * видов узлов (числа у TS 5.9/6.x и TS 7 разные — берутся по имени из
- * установленного пакета), члены JS API 5.9/6.x и раскладки программного API
- * TS 7. Тот же список — проверка формы: пакет, у которого чего-то нет, —
- * отказ с названием недостающего, а не `TypeError` посреди разбора.
+ * What parsing takes from the compiler besides node kind checks: the names of flags and
+ * node kinds (the numbers differ between TS 5.9/6.x and TS 7, so they are taken by name from
+ * the installed package), JS API 5.9/6.x members and the layouts of the TS 7 programmatic API.
+ * The same list is a shape check: a package that lacks something is
+ * a rejection naming what is missing, not a `TypeError` in the middle of parsing.
  */
 export const TYPE_SCRIPT_API = {
   typeFlags: [
@@ -68,10 +68,10 @@ export const TYPE_SCRIPT_API = {
     'NodeFlags',
   ],
   /**
-   * Раскладки синхронного API TS 7 — от новой к старой. 7.1 перенёс входы из
-   * `unstable/*` в корень пакета и заменил `updateSnapshot` на `createSnapshot`
-   * со слоем файловой системы; 7.0 открывает проект через обратные вызовы
-   * файловой системы.
+   * Layouts of the synchronous TS 7 API, from newest to oldest. 7.1 moved the entries from
+   * `unstable/*` to the package root and replaced `updateSnapshot` with `createSnapshot`
+   * with a file system layer; 7.0 opens the project through file system
+   * callbacks.
    */
   nativeLayouts: [
     { dialect: 'create-snapshot', prefix: '', open: 'createSnapshot' },
@@ -100,11 +100,11 @@ export const TYPE_SCRIPT_API = {
   nativeType: ['getTypes', 'getSymbol', 'getTarget'],
   nativeNodeHandle: ['resolve'],
   /**
-   * Запасной компилятор, когда `typescript` проекта не годится (нет пакета или
-   * форма API незнакома): прежний JS API отдельным пакетом (TypeScript 6).
+   * The fallback compiler when the project's `typescript` does not fit (no package or
+   * an unfamiliar API shape): the former JS API as a separate package (TypeScript 6).
    */
   fallback: '@typescript/typescript6',
-  /** Проверки вида узла, переименованные в TS 7: имя 5.9/6.x → имя во входе `ast/is`. */
+  /** Node kind checks renamed in TS 7: 5.9/6.x name → name in the `ast/is` entry. */
   nativeGuardNames: { isTypeAssertionExpression: 'isTypeAssertion' },
 } as const;
 deepFreeze(TYPE_SCRIPT_API);

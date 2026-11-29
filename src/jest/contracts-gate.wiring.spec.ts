@@ -9,9 +9,9 @@ import { createSnapshot } from '../snapshot/create-snapshot';
 import { contractsGate } from './contracts-gate';
 
 /**
- * Регистрация гейта в процессе спеки: вместо `describe`/`it` jest передан
- * регистратор, записывающий вызовы (так же гейт подключается к vitest). Проверяется, что заголовок и каждая проверка
- * `gateChecks` становятся ровно своим `it`, а тело `it` исполняет проверку.
+ * Registering the gate in the spec process: instead of jest `describe`/`it` a
+ * registrar recording the calls is passed (this is also how the gate connects to vitest). It is checked that the title and every check of
+ * `gateChecks` become exactly their own `it`, and the `it` body runs the check.
  */
 const registered: Array<{
   readonly kind: 'describe' | 'it';
@@ -33,13 +33,13 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-describe('contractsGate: регистрация', () => {
-  it('один describe с заголовком и по it на каждую проверку; тело it исполняет проверку', () => {
+describe('contractsGate: registration', () => {
+  it('one describe with the title and one it per check; the it body runs the check', () => {
     registered.length = 0;
     const task = defineContract({ name: 'task', version: '1.0.0', schema: z.object({ id: z.string() }) });
     contractsGate(
       {
-        title: 'мои контракты',
+        title: 'my contracts',
         root,
         snapshot: () => createSnapshot({ reads: [task] }),
         committed: 'none.json',
@@ -48,15 +48,15 @@ describe('contractsGate: регистрация', () => {
       recorder,
     );
     expect(registered.map(({ kind, name }) => `${kind} ${name}`)).toEqual([
-      'describe мои контракты',
-      'it снимок совпадает с закоммиченным (none.json)',
-      'it выборка не выродилась: контрактов не меньше 1',
+      'describe my contracts',
+      'it the snapshot matches the committed one (none.json)',
+      'it the sample did not degenerate: at least 1 contract(s)',
     ]);
-    expect(() => registered[1]?.body()).toThrow('нет закоммиченного снимка none.json');
+    expect(() => registered[1]?.body()).toThrow('no committed snapshot none.json');
     expect(() => registered[2]?.body()).not.toThrow();
   });
 
-  it('minContracts 0 — отказ до регистрации', () => {
+  it('minContracts 0 is a rejection before registration', () => {
     registered.length = 0;
     expect(() =>
       contractsGate(

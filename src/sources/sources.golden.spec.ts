@@ -18,11 +18,11 @@ import { readDeployedRecord } from './read-deployed-record';
 import { recordDeployed } from './record-deployed';
 
 /**
- * «Золотая» таблица источников снимка: разбор строки источника на границах
- * (`#`/`:`/`@` в начале и в конце), точный текст каждого отказа добычи (метка
- * источника, вызов git, его код и вывод), нормализация пути для git, проброс
- * потолка времени, временные каталоги убираются и не создаются в каталоге
- * процесса. Ожидания записаны с собранного пакета и прочитаны глазами.
+ * A "golden" table of snapshot sources: parsing a source string at the edges
+ * (`#`/`:`/`@` at the start and at the end), the exact text of every retrieval rejection (the source
+ * label, the git call, its code and output), path normalization for git, passing
+ * the time ceiling, temporary directories are removed and are not created in the process
+ * directory. The expectations were written from the built package and read by eye.
  */
 const root = mkdtempSync(join(tmpdir(), 'contracts-sources-golden-'));
 const repo = join(root, 'repo');
@@ -37,7 +37,7 @@ beforeAll(() => {
       ),
       'bad.json': 'not json',
     },
-    'снимок',
+    'snapshot',
   );
 });
 afterAll(() => {
@@ -55,10 +55,10 @@ const outcome = (run: () => unknown): unknown => {
       : String(error);
   }
 };
-const UNAVAILABLE = 'PeerSnapshotUnavailableError: снимок другой стороны не добыт';
-// Временные каталоги библиотеки — отслеживаются по вызовам mkdtempSync, а не сравнением общего tmpdir
-// (соседние спеки в других воркерах создают свои), и не подменой TMPDIR (jest даёт спеке копию
-// process.env, os.tmpdir её не видит). Возвращает созданные за вызов каталоги, которые остались на диске.
+const UNAVAILABLE = "PeerSnapshotUnavailableError: the other side's snapshot is not obtained";
+// The library temporary directories are tracked by mkdtempSync calls, not by comparing the shared tmpdir
+// (neighbouring specs in other workers create their own), and not by replacing TMPDIR (jest gives the spec a copy of
+// process.env, os.tmpdir does not see it). Returns the directories created during the call that remained on disk.
 const leftAfter = (run: () => void): string[] => {
   const created: string[] = [];
   const real = fs.mkdtempSync;
@@ -76,9 +76,9 @@ const leftAfter = (run: () => void): string[] => {
   return created.filter((dir) => fs.existsSync(dir));
 };
 
-describe('parsePeerSource и describeSource', () => {
-  const where = 'ожидалось <где>#<ref>:<путь>';
-  const deployed = 'ожидалось deployed:<запись>@<репозиторий>';
+describe('parsePeerSource and describeSource', () => {
+  const where = 'expected <where>#<ref>:<path>';
+  const deployed = 'expected deployed:<record>@<repository>';
   it.each<readonly [string, unknown]>([
     ['git:#r:p', `${UNAVAILABLE} (git:#r:p): ${where}`],
     ['git:repo#ref:path', { kind: 'git', repo: 'repo', ref: 'ref', path: 'path' }],
@@ -91,15 +91,15 @@ describe('parsePeerSource и describeSource', () => {
     ['deployed:rec@', `${UNAVAILABLE} (deployed:rec@): ${deployed}`],
     ['deployed:rec', `${UNAVAILABLE} (deployed:rec): ${deployed}`],
     ['deployed:r@x', { kind: 'deployed', record: 'r', repo: 'x' }],
-    ['file:', `${UNAVAILABLE} (file:): пустой путь`],
-    ['', `${UNAVAILABLE} (): пустой путь`],
+    ['file:', `${UNAVAILABLE} (file:): empty path`],
+    ['', `${UNAVAILABLE} (): empty path`],
     ['file:a.json', { kind: 'file', path: 'a.json' }],
     ['x/file:', { kind: 'file', path: 'x/file:' }],
   ])('%j', (text, expected) => {
     expect(outcome(() => parsePeerSource(text))).toEqual(expected);
   });
 
-  it('метка источника — по виду, и разбирается обратно в тот же источник', () => {
+  it('the source label follows the kind and parses back into the same source', () => {
     const sources: PeerSource[] = [
       { kind: 'file', path: 'a' },
       { kind: 'git', repo: 'r', ref: 'v', path: 'p' },
@@ -111,36 +111,36 @@ describe('parsePeerSource и describeSource', () => {
   });
 });
 
-describe('loadPeerSnapshot: добыча и отказы', () => {
+describe('loadPeerSnapshot: retrieval and rejections', () => {
   const git = (path: string, options: { readonly timeoutMs?: number } = {}): unknown =>
     outcome(() => loadPeerSnapshot({ kind: 'git', repo, ref: sha, path }, options));
   const label = (path: string): string => `${UNAVAILABLE} (git:<root>/repo#<sha>:${path})`;
 
-  it('путь для git: ведущее ./ снимается, обратная косая — прямая; ./ внутри пути — как есть (git его отвергает)', () => {
+  it('the path for git: a leading ./ is stripped, a backslash becomes a slash; ./ inside the path stays as is (git rejects it)', () => {
     expect(git('./dir/s.json')).toBe('loaded:m');
     expect(git('dir\\s.json')).toBe('loaded:m');
     expect(git('dir/./s.json')).toBe(
-      `${label('dir/./s.json')}: git -C <root>/repo show --end-of-options <sha>:dir/./s.json завершился с кодом 128: fatal: path 'dir/./s.json' exists on disk, but not in '<sha>'`,
+      `${label('dir/./s.json')}: git -C <root>/repo show --end-of-options <sha>:dir/./s.json exited with code 128: fatal: path 'dir/./s.json' exists on disk, but not in '<sha>'`,
     );
   });
 
-  it('git завершился с ошибкой — вызов, код и вывод git без хвостового перевода строки', () => {
+  it('git failed: the call, the code and the git output without the trailing line break', () => {
     expect(git('missing.json')).toBe(
-      `${label('missing.json')}: git -C <root>/repo show --end-of-options <sha>:missing.json завершился с кодом 128: fatal: path 'missing.json' does not exist in '<sha>'`,
+      `${label('missing.json')}: git -C <root>/repo show --end-of-options <sha>:missing.json exited with code 128: fatal: path 'missing.json' does not exist in '<sha>'`,
     );
   });
 
-  it('не снимок — отказ добычи с причиной разбора', () => {
+  it('not a snapshot: a retrieval rejection with the parse reason', () => {
     expect(git('bad.json')).toBe(
-      `${label('bad.json')}: git:<root>/repo#<sha>:bad.json: не снимок контрактов: не JSON (Unexpected token 'o', "not json" is not valid JSON)`,
+      `${label('bad.json')}: git:<root>/repo#<sha>:bad.json: not a contracts snapshot: not JSON (Unexpected token 'o', "not json" is not valid JSON)`,
     );
   });
 
-  it('потолок времени доходит до git: 1 мс — отказ с полным вызовом', () => {
-    // Потолок — на всю добычу: исчерпан до вызова git — отказ бюджета, во время — ETIMEDOUT git; оба — отказ.
+  it('the time ceiling reaches git: 1 ms gives a rejection with the full call', () => {
+    // The ceiling is for the whole retrieval: exhausted before the git call it is a budget rejection, during it a git ETIMEDOUT; both are rejections.
     const exhausted = (prefix: string, call: string): RegExp =>
       new RegExp(
-        `^${prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}: (?:${call.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}: spawnSync git ETIMEDOUT|потолок времени 1 мс на добычу снимка исчерпан)$`,
+        `^${prefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}: (?:${call.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}: spawnSync git ETIMEDOUT|the time ceiling of 1 ms for obtaining the snapshot is exhausted)$`,
       );
     expect(git('dir/s.json', { timeoutMs: 1 })).toMatch(
       exhausted(label('dir/s.json'), 'git -C <root>/repo show --end-of-options <sha>:dir/s.json'),
@@ -160,41 +160,41 @@ describe('loadPeerSnapshot: добыча и отказы', () => {
     expect(left).toEqual([]);
   });
 
-  it('аргументы git, начинающиеся с «-» или пустые, — отказ с названием аргумента', () => {
-    const option = 'начинается с «-»: git принял бы его за опцию';
+  it('git arguments starting with "-" or empty are a rejection naming the argument', () => {
+    const option = 'starts with "-": git would take it for an option';
     expect(outcome(() => loadPeerSnapshot({ kind: 'git', repo, ref: '-x', path: 'p' }))).toBe(
-      `${UNAVAILABLE} (git:<root>/repo#-x:p): ревизия "-x" ${option}`,
+      `${UNAVAILABLE} (git:<root>/repo#-x:p): revision "-x" ${option}`,
     );
     expect(outcome(() => loadPeerSnapshot({ kind: 'git', repo, ref: '', path: 'p' }))).toBe(
-      `${UNAVAILABLE} (git:<root>/repo#:p): ревизия: пустое значение`,
+      `${UNAVAILABLE} (git:<root>/repo#:p): revision: empty value`,
     );
     expect(outcome(() => loadPeerSnapshot({ kind: 'git', repo, ref: sha, path: '-p' }))).toBe(
-      `${label('-p')}: путь "-p" ${option}`,
+      `${label('-p')}: path "-p" ${option}`,
     );
     expect(outcome(() => loadPeerSnapshot({ kind: 'clone', url: '-u', ref: sha, path: 'p' }))).toBe(
-      `${UNAVAILABLE} (clone:-u#<sha>:p): адрес репозитория "-u" ${option}`,
+      `${UNAVAILABLE} (clone:-u#<sha>:p): repository URL "-u" ${option}`,
     );
     expect(outcome(() => loadPeerSnapshot({ kind: 'clone', url: 'file:///x', ref: '-r', path: 'p' }))).toBe(
-      `${UNAVAILABLE} (clone:file:///x#-r:p): ревизия "-r" ${option}`,
+      `${UNAVAILABLE} (clone:file:///x#-r:p): revision "-r" ${option}`,
     );
     expect(
       outcome(() => loadPeerSnapshot({ kind: 'clone', url: 'file:///x', ref: 'main', path: '-p' })),
-    ).toBe(`${UNAVAILABLE} (clone:file:///x#main:-p): путь "-p" ${option}`);
+    ).toBe(`${UNAVAILABLE} (clone:file:///x#main:-p): path "-p" ${option}`);
   });
 
-  it('нет репозитория, файла, снимка в каталоге — названо, чего нет', () => {
+  it('no repository, file, snapshot in the directory: what is missing is named', () => {
     expect(
       outcome(() => loadPeerSnapshot({ kind: 'git', repo: join(root, 'none'), ref: sha, path: 'p' })),
-    ).toBe(`${UNAVAILABLE} (git:<root>/none#<sha>:p): нет репозитория <root>/none`);
+    ).toBe(`${UNAVAILABLE} (git:<root>/none#<sha>:p): no repository <root>/none`);
     expect(outcome(() => loadPeerSnapshot({ kind: 'file', path: join(root, 'none.json') }))).toBe(
-      `${UNAVAILABLE} (file:<root>/none.json): нет файла или каталога`,
+      `${UNAVAILABLE} (file:<root>/none.json): no such file or directory`,
     );
     expect(outcome(() => loadPeerSnapshot({ kind: 'file', path: repo }))).toBe(
-      `${UNAVAILABLE} (file:<root>/repo): в каталоге нет contracts.snapshot.json`,
+      `${UNAVAILABLE} (file:<root>/repo): the directory has no contracts.snapshot.json`,
     );
   });
 
-  it('удалённый клон — во временном каталоге, а не в каталоге процесса; каталог убран', () => {
+  it('a remote clone goes into a temporary directory, not into the process directory; the directory is removed', () => {
     const cwd = mkdtempSync(join(root, 'cwd-'));
     const previous = process.cwd();
     let cloned: unknown;
@@ -216,34 +216,34 @@ describe('loadPeerSnapshot: добыча и отказы', () => {
 });
 
 describe('exportTree', () => {
-  it('отказы названы ревизией и репозиторием; дерево убирает dispose', () => {
+  it('rejections are named by revision and repository; the tree is removed by dispose', () => {
     expect(outcome(() => exportTree(join(root, 'none'), 'main'))).toBe(
-      `${UNAVAILABLE} (git:<root>/none#main): нет репозитория <root>/none`,
+      `${UNAVAILABLE} (git:<root>/none#main): no repository <root>/none`,
     );
     expect(outcome(() => exportTree(repo, '-x'))).toBe(
-      `${UNAVAILABLE} (git:<root>/repo#-x): ревизия "-x" начинается с «-»: git принял бы его за опцию`,
+      `${UNAVAILABLE} (git:<root>/repo#-x): revision "-x" starts with "-": git would take it for an option`,
     );
     expect(outcome(() => exportTree(repo, 'nope'))).toBe(
-      `${UNAVAILABLE} (git:<root>/repo#nope): git -C <root>/repo archive --format=tar --end-of-options nope завершился с кодом 128: fatal: not a valid object name: nope`,
+      `${UNAVAILABLE} (git:<root>/repo#nope): git -C <root>/repo archive --format=tar --end-of-options nope exited with code 128: fatal: not a valid object name: nope`,
     );
     const tree = exportTree(repo, sha);
     expect(existsSync(join(tree.dir, 'dir', 's.json'))).toBe(true);
     tree.dispose();
     expect(existsSync(tree.dir)).toBe(false);
-    // Повторный dispose — не ошибка: уборка в finally вызывающего может сработать дважды.
+    // A repeated dispose is not an error: the cleanup in the caller's finally may run twice.
     expect(() => tree.dispose()).not.toThrow();
   });
 
-  it('tar упал — отказ с его выводом, временный каталог убран', () => {
+  it('tar failed: a rejection with its output, the temporary directory is removed', () => {
     const bin = join(root, 'fake-tar');
     mkdirSync(bin, { recursive: true });
     writeFileSync(
       join(bin, 'tar'),
-      '#!/bin/sh\necho "  tar сломан: длинная причина, заведомо больше шестидесяти четырёх байт вывода  " >&2\nexit 2\n',
+      '#!/bin/sh\necho "  tar is broken: a long reason, certainly more than sixty-four bytes of output  " >&2\nexit 2\n',
     );
     chmodSync(join(bin, 'tar'), 0o755);
     let exported: unknown;
-    // tar подменяется на уровне вызова: PATH спеки (копия process.env) до spawnSync не доходит.
+    // tar is replaced at the call level: the spec PATH (a copy of process.env) does not reach spawnSync.
     const realSpawn = childProcess.spawnSync;
     const spawn = jest
       .spyOn(childProcess, 'spawnSync')
@@ -262,13 +262,13 @@ describe('exportTree', () => {
       spawn.mockRestore();
     }
     expect(exported).toBe(
-      `${UNAVAILABLE} (git:<root>/repo#<sha>): tar -x: tar сломан: длинная причина, заведомо больше шестидесяти четырёх байт вывода`,
+      `${UNAVAILABLE} (git:<root>/repo#<sha>): tar -x: tar is broken: a long reason, certainly more than sixty-four bytes of output`,
     );
     expect(left).toEqual([]);
   });
 });
 
-describe('запись о развёрнутой ревизии', () => {
+describe('deployed revision record', () => {
   const FORMAT = 'contracts-deployed/1';
   const file = (): string => join(root, 'rec.json');
   const read = (body: unknown): unknown => {
@@ -277,21 +277,21 @@ describe('запись о развёрнутой ревизии', () => {
   };
   const label = `${UNAVAILABLE} (deployed:<root>/rec.json)`;
 
-  it('чтение: каждый отказ с причиной; хэш — ровно 40 или 64 шестнадцатеричных знака', () => {
+  it('reading: every rejection with a reason; the hash is exactly 40 or 64 hex characters', () => {
     expect(outcome(() => readDeployedRecord(join(root, 'none.json')))).toBe(
-      `${UNAVAILABLE} (deployed:<root>/none.json): нет записи о развёрнутой ревизии`,
+      `${UNAVAILABLE} (deployed:<root>/none.json): no deployed revision record`,
     );
     expect(read('{')).toBe(
-      `${label}: не JSON: Expected property name or '}' in JSON at position 1 (line 1 column 2)`,
+      `${label}: not JSON: Expected property name or '}' in JSON at position 1 (line 1 column 2)`,
     );
-    expect(read({ format: 'x' })).toBe(`${label}: поле format "x", ожидалось ${FORMAT}`);
+    expect(read({ format: 'x' })).toBe(`${label}: format field "x", expected ${FORMAT}`);
     const record = (ref: unknown) => ({ format: FORMAT, ref, snapshotPath: 's', peer: 'p' });
     for (const ref of ['abc', `x${sha}`, `${sha}x`, 'a']) {
       expect(read(record(ref))).toBe(
-        `${label}: ревизия ${JSON.stringify(ref).split(sha).join('<sha>')} — не полный хэш коммита`,
+        `${label}: revision ${JSON.stringify(ref).split(sha).join('<sha>')} is not a full commit hash`,
       );
     }
-    expect(read(record(1))).toBe(`${label}: ревизия 1 — не полный хэш коммита`);
+    expect(read(record(1))).toBe(`${label}: revision 1 is not a full commit hash`);
     expect(read(record('a'.repeat(64)))).toEqual(record('a'.repeat(64)));
     expect(read(record(sha))).toEqual(record(sha));
     for (const broken of [
@@ -299,16 +299,16 @@ describe('запись о развёрнутой ревизии', () => {
       { format: FORMAT, ref: sha, snapshotPath: '', peer: 'p' },
       { format: FORMAT, ref: sha, snapshotPath: 's' },
     ]) {
-      expect(read(broken)).toBe(`${label}: нет snapshotPath или peer`);
+      expect(read(broken)).toBe(`${label}: no snapshotPath or peer`);
     }
   });
 
-  it('запись: ревизия — полный хэш, peer и путь не пустые', () => {
+  it('writing: the revision is a full hash, peer and path are not empty', () => {
     const write = (record: { peer: string; ref: string; snapshotPath: string }): unknown =>
       outcome(() => recordDeployed(join(root, 'w', 'd.json'), record));
     for (const ref of ['abc', `x${sha}`, `${sha}x`, 'a']) {
       expect(write({ peer: 'p', ref, snapshotPath: 's' })).toBe(
-        `ContractDefinitionError: p (ref): ревизия ${JSON.stringify(ref).split(sha).join('<sha>')} — не полный хэш коммита`,
+        `ContractDefinitionError: p (ref): revision ${JSON.stringify(ref).split(sha).join('<sha>')} is not a full commit hash`,
       );
     }
     expect(write({ peer: 'p', ref: 'a'.repeat(64), snapshotPath: 's' })).toEqual({
@@ -318,10 +318,10 @@ describe('запись о развёрнутой ревизии', () => {
       snapshotPath: 's',
     });
     expect(write({ peer: 'p', ref: sha, snapshotPath: '' })).toBe(
-      'ContractDefinitionError: p: пустой peer или snapshotPath',
+      'ContractDefinitionError: p: empty peer or snapshotPath',
     );
     expect(write({ peer: '', ref: sha, snapshotPath: 's' })).toBe(
-      'ContractDefinitionError: : пустой peer или snapshotPath',
+      'ContractDefinitionError: : empty peer or snapshotPath',
     );
   });
 });

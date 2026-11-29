@@ -1,9 +1,9 @@
 import { describeThrown } from './describe-thrown';
 
 /**
- * Вызов хука наблюдателя, который не роняет чтение: исключение метрики уходит
- * предупреждением процесса — видно, но бизнес-чтение не страдает от отказа
- * наблюдения.
+ * Calling an observer hook that does not break reading: a metric exception goes out
+ * as a process warning: it is visible, but the business read does not suffer from an
+ * observation failure.
  */
 export function notifyObserver<E>(hook: ((event: E) => void) | undefined, event: E): void {
   if (hook === undefined) {
@@ -13,7 +13,7 @@ export function notifyObserver<E>(hook: ((event: E) => void) | undefined, event:
     hook(event);
   } catch (error) {
     process.emitWarning(
-      `хук наблюдателя контракта упал: ${describeThrown(error, 'message')}`,
+      `the contract observer hook failed: ${describeThrown(error, 'message')}`,
       'ContractObserverWarning',
     );
   }

@@ -1,6 +1,6 @@
 import type { PeerSource } from '../types/peer-source.type';
 
-/** Источник снимка строкой — для сообщений и обратного разбора `parsePeerSource`. */
+/** A snapshot source as a string, for messages and for parsing back with `parsePeerSource`. */
 export function describeSource(source: PeerSource): string {
   switch (source.kind) {
     case 'file':

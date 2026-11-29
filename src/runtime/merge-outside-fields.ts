@@ -10,21 +10,21 @@ import { isPlainObject } from './is-plain-object';
 import { mergeUnknownFields } from './merge-unknown-fields';
 
 /**
- * Выход разбора, в который возвращены поля входа ВНЕ ФОРМЫ контракта
- * (`unknownFields: 'keep'`). Поле, которое форма объявляет, не возвращается,
- * даже если выхода у него нет: его прочитал и переименовал или убрал
- * `transform` — вернуть его значило бы положить в результат то, что схема
- * сознательно преобразовала (`{ b: 1, a: 1 }` вместо `{ b: 1 }`).
+ * The parse output with the input fields OUTSIDE THE contract SHAPE put back
+ * (`unknownFields: 'keep'`). A field that the shape declares is not put back
+ * even if it has no output: `transform` read it and renamed or removed it,
+ * and putting it back would put into the result what the schema
+ * deliberately transformed (`{ b: 1, a: 1 }` instead of `{ b: 1 }`).
  *
- * Там, где форма о полях не говорит (непрозрачный узел с границей «что
- * угодно»), — прежнее сопоставление входа с выходом (`mergeUnknownFields`).
- * Поля пишутся собственными свойствами: присланный `__proto__` остаётся полем.
+ * Where the shape says nothing about fields (an opaque node with the bound "anything"),
+ * the former input-to-output matching is used (`mergeUnknownFields`).
+ * Fields are written as own properties: a sent `__proto__` stays a field.
  */
 export function mergeOutsideFields(
   output: unknown,
   input: unknown,
   shape: Shape,
-  contract = 'контракт',
+  contract = 'contract',
 ): unknown {
   const visit = (out: unknown, inp: unknown, node: Shape, depth: number): unknown => {
     if (out === inp) {
@@ -32,7 +32,7 @@ export function mergeOutsideFields(
     }
     if (depth > CONTRACT_FORMAT.MAX_SHAPE_DEPTH) {
       throw new ContractPayloadError(contract, [
-        { path: '', message: `вложенность глубже ${CONTRACT_FORMAT.MAX_SHAPE_DEPTH} уровней` },
+        { path: '', message: `nesting deeper than ${CONTRACT_FORMAT.MAX_SHAPE_DEPTH} levels` },
       ]);
     }
     switch (node.kind) {

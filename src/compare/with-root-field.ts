@@ -4,11 +4,11 @@ import type { FieldShape } from '../types/field-shape.type';
 import type { Shape } from '../types/shape.type';
 
 /**
- * Форма с полем, добавленным в корневой объект (в каждый вариант корневого
- * объединения, в обе границы непрозрачного узла). Так поле версии становится
- * частью сверки: писатель кладёт его в payload, читатель снимает своё перед
- * разбором. Объект, который это имя уже объявляет, не меняется: решает его
- * собственное объявление. Корень не объект — форма как есть.
+ * A shape with a field added to the root object (to every variant of a root
+ * union, to both bounds of an opaque node). This is how the version field becomes
+ * part of the comparison: the writer puts it into the payload, the reader strips its own before
+ * parsing. An object that already declares this name does not change: its
+ * own declaration decides. A root that is not an object leaves the shape as is.
  */
 export function withRootField(shape: Shape, name: string, field: FieldShape): Shape {
   switch (shape.kind) {

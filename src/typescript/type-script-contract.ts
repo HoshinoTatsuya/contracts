@@ -10,25 +10,25 @@ import { shapeFromTypeScript } from './shape-from-type-script';
 import { wireFromTypeScript } from './wire-from-type-script';
 
 /**
- * Контракт, снятый с исходников TypeScript: интерфейс payload и словари
- * констант (очереди, ключи). Для стороны, которая держит контракт копией
- * интерфейса, а не через `defineContract`, — и для чтения ДРУГОЙ стороны с её
- * исходников (`exportTree` → `root`), пока та не публикует свой снимок.
+ * A contract taken from TypeScript sources: a payload interface and dictionaries
+ * of constants (queues, keys). For a side that keeps the contract as a copy of
+ * the interface, not through `defineContract`, and for reading the OTHER side from its
+ * sources (`exportTree` → `root`) until it publishes its own snapshot.
  *
- * Версия на проводе по умолчанию не едет (`versionField: null`): интерфейс
- * её не несёт; если писатель кладёт её сам — указать поле.
+ * The wire version does not travel by default (`versionField: null`): the interface
+ * does not carry it; if the writer puts it itself, specify the field.
  */
 export function typeScriptContract(input: {
   readonly name: string;
   readonly version: string;
-  /** Файл с интерфейсом/псевдонимом payload. */
+  /** The file with the payload interface/alias. */
   readonly file: string;
   readonly type: string;
-  /** Словари значений на проводе: файл и имена `export const`/`enum`. */
+  /** Wire value dictionaries: a file and `export const`/`enum` names. */
   readonly wire?: { readonly file: string; readonly names: readonly string[] };
   readonly versionField?: string | null;
   readonly tsconfig?: string;
-  /** Пакет компилятора вместо `typescript` (см. `createProgram`). */
+  /** A compiler package instead of `typescript` (see `createProgram`). */
   readonly compiler?: string;
   readonly examples?: readonly unknown[];
 }): SnapshotSource {
@@ -36,11 +36,11 @@ export function typeScriptContract(input: {
     throw new ContractDefinitionError(
       input.name,
       '',
-      `версия не разобрана: ${JSON.stringify(input.version)}`,
+      `version is not parsed: ${JSON.stringify(input.version)}`,
     );
   }
   const files = input.wire === undefined ? [input.file] : [input.file, input.wire.file];
-  // Одна программа на форму и значения; у TS 7 это процесс компилятора — освобождается сразу после разбора.
+  // One program for the shape and the values; in TS 7 it is a compiler process, released right after parsing.
   const program = createProgram(files, {
     ...(input.tsconfig === undefined ? {} : { tsconfig: input.tsconfig }),
     ...(input.compiler === undefined ? {} : { compiler: input.compiler }),
@@ -62,7 +62,7 @@ export function typeScriptContract(input: {
       role,
       version: input.version,
       versionField: input.versionField ?? null,
-      // Сторона на типе TypeScript payload не проверяет: версию без поля не подставляет, лишних полей не отвергает.
+      // A side on a TypeScript type does not check the payload: it does not substitute a version without a field, it does not reject extra fields.
       legacyVersion: null,
       extraFields: 'unchecked',
       shape,

@@ -14,25 +14,28 @@ import { readDeployedRecord } from './read-deployed-record';
 import { runGit } from './run-git';
 
 /**
- * Снимок ДРУГОЙ стороны — той версии, с которой сверяться: файл, ревизия
- * локального клона, ревизия удалённого репозитория или развёрнутая ревизия
- * по записи `recordDeployed`. Любой отказ добыть или разобрать —
- * `PeerSnapshotUnavailableError`: пропуск проверки здесь был бы зелёной
- * галочкой за непроверенным. `timeoutMs` (по умолчанию 120 с) — потолок на
- * всю добычу: каждый вызов git получает остаток, исчерпан — отказ.
+ * The snapshot of the OTHER side, of the version to compare with: a file, a revision
+ * of a local clone, a revision of a remote repository, or a deployed revision
+ * by a `recordDeployed` record. Any failure to obtain or parse it is a
+ * `PeerSnapshotUnavailableError`: skipping the check here would be a green
+ * tick for what was not checked. `timeoutMs` (120 s by default) is the ceiling for
+ * the whole retrieval: every git call gets the remainder; when it is exhausted, a rejection.
  */
 export function loadPeerSnapshot(
   source: PeerSource,
   options: { readonly timeoutMs?: number } = {},
 ): SnapshotDocument {
   const label = describeSource(source);
-  // Потолок — на ВСЮ добычу, а не на каждый вызов git: клон из трёх вызовов не вправе занять три потолка.
+  // The ceiling is for the WHOLE retrieval, not for every git call: a clone of three calls may not take three ceilings.
   const budget = options.timeoutMs ?? 120_000;
   const deadline = Date.now() + budget;
   const remaining = (): number => {
     const left = deadline - Date.now();
     if (left <= 0) {
-      throw new PeerSnapshotUnavailableError(label, `потолок времени ${budget} мс на добычу снимка исчерпан`);
+      throw new PeerSnapshotUnavailableError(
+        label,
+        `the time ceiling of ${budget} ms for obtaining the snapshot is exhausted`,
+      );
     }
     return left;
   };
@@ -48,10 +51,10 @@ export function loadPeerSnapshot(
   };
   const gitPath = (path: string): string => path.split('\\').join('/').replace(/^\.\//, '');
   const fromRepo = (repo: string, ref: string, path: string): string => {
-    assertGitArgument(ref, 'ревизия', label);
-    assertGitArgument(gitPath(path), 'путь', label);
+    assertGitArgument(ref, 'revision', label);
+    assertGitArgument(gitPath(path), 'path', label);
     if (!existsSync(repo)) {
-      throw new PeerSnapshotUnavailableError(label, `нет репозитория ${repo}`);
+      throw new PeerSnapshotUnavailableError(label, `no repository ${repo}`);
     }
     return runGit(['-C', repo, 'show', '--end-of-options', `${ref}:${gitPath(path)}`], {
       source: label,
@@ -59,9 +62,9 @@ export function loadPeerSnapshot(
     }).toString('utf8');
   };
   const fromRemote = (url: string, ref: string, path: string): string => {
-    assertGitArgument(url, 'адрес репозитория', label);
-    assertGitArgument(ref, 'ревизия', label);
-    assertGitArgument(gitPath(path), 'путь', label);
+    assertGitArgument(url, 'repository URL', label);
+    assertGitArgument(ref, 'revision', label);
+    assertGitArgument(gitPath(path), 'path', label);
     const directory = mkdtempSync(join(tmpdir(), 'contracts-peer-'));
     try {
       const git = (args: readonly string[]): Buffer =>
@@ -77,13 +80,16 @@ export function loadPeerSnapshot(
   switch (source.kind) {
     case 'file': {
       if (!existsSync(source.path)) {
-        throw new PeerSnapshotUnavailableError(label, 'нет файла или каталога');
+        throw new PeerSnapshotUnavailableError(label, 'no such file or directory');
       }
       const file = statSync(source.path).isDirectory()
         ? join(source.path, CONTRACT_FORMAT.SNAPSHOT_FILE)
         : source.path;
       if (!existsSync(file)) {
-        throw new PeerSnapshotUnavailableError(label, `в каталоге нет ${CONTRACT_FORMAT.SNAPSHOT_FILE}`);
+        throw new PeerSnapshotUnavailableError(
+          label,
+          `the directory has no ${CONTRACT_FORMAT.SNAPSHOT_FILE}`,
+        );
       }
       return parse(readFileSync(file, 'utf8'));
     }

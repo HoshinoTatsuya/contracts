@@ -12,17 +12,17 @@ import { nativeChecker } from './native-checker';
 import { TYPE_SCRIPT_API } from './type-script-api.constant';
 
 /**
- * Программа TypeScript 7: процесс компилятора и проект из ВИРТУАЛЬНОГО
- * tsconfig, которого нет на диске (его отдаёт слой файловой системы 7.1 или
- * обратный вызов чтения 7.0). Виртуальный tsconfig наследует `[умолчания,
- * tsconfig проекта]` — значение проекта побеждает умолчание, как у 5.9/6.x —
- * и задаёт обязательные опции и ровно переданные корневые файлы. Лежит рядом с
- * tsconfig проекта (или в текущем каталоге): от его каталога ищутся `@types`,
- * как у 5.9/6.x.
+ * A TypeScript 7 program: a compiler process and a project from a VIRTUAL
+ * tsconfig that does not exist on disk (it is served by the 7.1 file system layer or
+ * the 7.0 read callback). The virtual tsconfig extends `[defaults,
+ * the project tsconfig]` (the project value wins over the default, as in 5.9/6.x)
+ * and sets the required options and exactly the passed root files. It sits next to
+ * the project tsconfig (or in the current directory): `@types` are looked up from its directory,
+ * as in 5.9/6.x.
  *
- * tsconfig проекта, который не читается (нет файла, синтаксис), — отказ с
- * текстом компилятора, как у 5.9/6.x; ошибки опций — нет (5.9/6.x их тоже
- * не роняют).
+ * A project tsconfig that cannot be read (no file, syntax) is a rejection with
+ * the compiler text, as in 5.9/6.x; option errors are not (5.9/6.x do not fail
+ * on them either).
  */
 export function nativeProgram(
   modules: Native.Modules,
@@ -70,9 +70,12 @@ export function nativeProgram(
             },
           });
   } catch (error) {
-    throw new TypeScriptCompilerError(`${label}: процесс компилятора не поднялся: ${describeThrown(error)}`, {
-      cause: error,
-    });
+    throw new TypeScriptCompilerError(
+      `${label}: the compiler process did not start: ${describeThrown(error)}`,
+      {
+        cause: error,
+      },
+    );
   }
   let snapshot: Native.Snapshot | undefined;
   let closed = false;
@@ -99,9 +102,9 @@ export function nativeProgram(
       project = snapshot?.getProject?.(virtual);
     }
     if (project === undefined) {
-      throw new TypeScriptCompilerError(`${label}: проект не открылся`);
+      throw new TypeScriptCompilerError(`${label}: the project did not open`);
     }
-    // Объекты типов — экземпляры класса, которого вход не экспортирует: их форма сверяется на первом типе.
+    // Type objects are instances of a class the entry does not export: their shape is checked on the first type.
     const missing = missingMembers(
       project.checker.getStringType(),
       'Type',
@@ -109,10 +112,12 @@ export function nativeProgram(
       'present',
     );
     if (missing.length > 0) {
-      throw new TypeScriptCompilerError(`${label}: форма API не узнана — нет ${missing.join(', ')}`);
+      throw new TypeScriptCompilerError(
+        `${label}: the API shape is not recognized: missing ${missing.join(', ')}`,
+      );
     }
     if (tsconfig !== undefined) {
-      // Как readConfigFile у 5.9/6.x: файл не читается (5083) или синтаксис JSON (коды 1xxx в самом файле).
+      // As readConfigFile in 5.9/6.x: the file cannot be read (5083) or JSON syntax (codes 1xxx in the file itself).
       const unreadable = project.program
         .getConfigFileParsingDiagnostics()
         .find(

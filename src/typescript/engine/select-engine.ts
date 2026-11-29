@@ -11,13 +11,13 @@ import { SYNTAX_GUARDS } from './syntax-guards.constant';
 import { TYPE_SCRIPT_API } from './type-script-api.constant';
 
 /**
- * Движок по ФАКТИЧЕСКОМУ API установленного пакета, а не по номеру версии:
- * вход с `createProgram` — JS API 5.9/6.x; иначе — синхронный API TS 7 в
- * одной из известных раскладок (7.1: `typescript/sync`, 7.0:
- * `typescript/unstable/sync`). Найденный API сверяется по списку всего, чем
- * пользуется разбор; чего-то нет — отказ с именами недостающего. Незнакомая
- * форма — отказ, а не `TypeError` посреди разбора: API TS 7 помечен
- * нестабильным и меняется между минорами.
+ * The engine by the ACTUAL API of the installed package, not by the version number:
+ * an entry with `createProgram` is the 5.9/6.x JS API; otherwise the synchronous TS 7 API in
+ * one of the known layouts (7.1: `typescript/sync`, 7.0:
+ * `typescript/unstable/sync`). The found API is checked against the list of everything
+ * parsing uses; if something is missing, a rejection with the missing names. An unfamiliar
+ * shape is a rejection, not a `TypeError` in the middle of parsing: the TS 7 API is marked
+ * unstable and changes between minors.
  */
 export function selectEngine(
   name: string,
@@ -26,7 +26,9 @@ export function selectEngine(
 ): TypeScriptEngine {
   const label = `${name} ${installed.version} (${installed.directory})`;
   const refuse = (missing: readonly string[]): never => {
-    throw new TypeScriptCompilerError(`${label}: форма API не узнана — нет ${missing.join(', ')}`);
+    throw new TypeScriptCompilerError(
+      `${label}: the API shape is not recognized: missing ${missing.join(', ')}`,
+    );
   };
   const main = load(name);
   const classic = main as Record<string, unknown> | undefined;
@@ -57,20 +59,20 @@ export function selectEngine(
         fs: layout.dialect === 'create-snapshot' ? (load(entry('fs')) as Native.Modules['fs']) : undefined,
       };
     } catch (error) {
-      // Брошен может быть и null, и значение с бросающим геттером code: кода тогда нет — сломанный пакет.
+      // Both null and a value with a throwing code getter may be thrown: then there is no code, the package is broken.
       let code: unknown;
       try {
         code = (error as { code?: unknown }).code;
       } catch {
         code = undefined;
       }
-      // Входа нет — это другая раскладка; любой другой отказ загрузки — не «не узнали», а сломанный пакет.
+      // No entry means another layout; any other load failure is not "not recognized" but a broken package.
       if (code === 'ERR_PACKAGE_PATH_NOT_EXPORTED' || code === 'MODULE_NOT_FOUND') {
         tried.push(entry('sync'));
         continue;
       }
       throw new TypeScriptCompilerError(
-        `${label}: вход ${entry('sync')} не загрузился: ${describeThrown(error)}`,
+        `${label}: entry ${entry('sync')} did not load: ${describeThrown(error)}`,
         {
           cause: error,
         },

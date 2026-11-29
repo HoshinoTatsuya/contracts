@@ -1,7 +1,7 @@
 /**
- * Кратно ли число шагу — без ошибки двоичной дроби: `0.3 % 0.1` в IEEE 754 —
- * не ноль, хотя 0.3 кратно 0.1. Частное сравнивается с ближайшим целым с
- * допуском в несколько ulp.
+ * Whether a number is a multiple of a step, without the binary fraction error: `0.3 % 0.1` in IEEE 754 is
+ * not zero, although 0.3 is a multiple of 0.1. The quotient is compared with the nearest integer with
+ * a tolerance of a few ulp.
  */
 export function isMultiple(value: number, step: number): boolean {
   if (step === 0 || !Number.isFinite(value) || !Number.isFinite(step)) {

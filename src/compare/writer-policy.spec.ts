@@ -13,10 +13,10 @@ import { checkEvolution } from './check-evolution';
 import { compareSnapshots } from './compare-snapshots';
 
 /**
- * Политика ЗАПИСИ — часть контракта: писатель с `unknownFields: 'keep'` и
- * писатель-тип TypeScript кладут на провод поля вне формы, писатель с
- * `legacyVersion`-читателем вправе не класть версию. Снимок без этого
- * отвечал «совместимо» там, где строгий читатель отвергает каждое сообщение.
+ * The WRITER policy is part of the contract: a writer with `unknownFields: 'keep'` and
+ * a TypeScript type writer put fields outside the shape on the wire, a writer with
+ * a `legacyVersion` reader may omit the version. A snapshot without this
+ * answered "compatible" where a strict reader rejects every message.
  */
 const dir = mkdtempSync(join(tmpdir(), 'contracts-policy-spec-'));
 afterAll(() => {
@@ -37,8 +37,8 @@ const strictReader = defineContract({
   schema: z.strictObject({ a: z.string() }),
 });
 
-describe('политика записи в снимке', () => {
-  it('писатель unknownFields: keep против строгого читателя — красное', () => {
+describe('writer policy in the snapshot', () => {
+  it('a writer with unknownFields: keep against a strict reader is red', () => {
     const writer = defineContract({
       name: 'm',
       version: '1.0.0',
@@ -55,7 +55,7 @@ describe('политика записи в снимке', () => {
     expect(codes(verdict)).toEqual(['open-to-strict {*}']);
   });
 
-  it('писатель-тип TypeScript против строгого читателя — красное', () => {
+  it('a TypeScript type writer against a strict reader is red', () => {
     const writer = typeScriptContract({
       name: 'm',
       version: '1.0.0',
@@ -70,7 +70,7 @@ describe('политика записи в снимке', () => {
     expect(codes(verdict)).toEqual(['open-to-strict {*}']);
   });
 
-  it('писатель-тип TypeScript против необязательного поля читателя — «не доказано»: имя может прийти с любым значением', () => {
+  it('a TypeScript type writer against an optional reader field is "not proven": the name may come with any value', () => {
     const writer = typeScriptContract({
       name: 'm',
       version: '1.0.0',
@@ -90,7 +90,7 @@ describe('политика записи в снимке', () => {
     expect(codes(verdict)).toEqual(['not-proven b']);
   });
 
-  it('писатель strip против строгого читателя — зелёное: write() отвергает лишнее', () => {
+  it('a strip writer against a strict reader is green: write() rejects the extra', () => {
     const writer = defineContract({ name: 'm', version: '1.0.0', schema: z.object({ a: z.string() }) });
     expect(() => writer.write({ a: 'x', extra: 1 } as { a: string })).toThrow();
     const verdict = compareSnapshots(
@@ -100,7 +100,7 @@ describe('политика записи в снимке', () => {
     expect(red(verdict)).toBe(false);
   });
 
-  it('зеркало: политика записи разошлась — нарушение', () => {
+  it('mirror: the writer policy diverged: a violation', () => {
     const a = defineContract({
       name: 'm',
       version: '1.0.0',
@@ -114,7 +114,7 @@ describe('политика записи в снимке', () => {
     expect(red(verdict)).toBe(true);
   });
 
-  it('писатель без версии и читатель с legacyVersion — совместимо; без legacyVersion — красное', () => {
+  it('a writer without a version and a reader with legacyVersion are compatible; without legacyVersion it is red', () => {
     const writer = typeScriptContract({ name: 'm', version: '1.0.0', file, type: 'IJob' });
     const tolerant = defineContract({
       name: 'm',
@@ -133,7 +133,7 @@ describe('политика записи в снимке', () => {
     ).toBe(true);
   });
 
-  it('зеркало: legacyVersion разошлась — нарушение', () => {
+  it('mirror: legacyVersion diverged: a violation', () => {
     const a = defineContract({
       name: 'm',
       version: '1.0.0',
@@ -148,7 +148,7 @@ describe('политика записи в снимке', () => {
     ).toBe(true);
   });
 
-  it('изменение: читатель убрал legacyVersion — прежние писатели без версии будут отвергнуты', () => {
+  it('change: the reader removed legacyVersion: previous writers without a version will be rejected', () => {
     const before = defineContract({
       name: 'm',
       version: '1.0.0',
@@ -161,7 +161,7 @@ describe('политика записи в снимке', () => {
     );
   });
 
-  it('изменение: версия 1.2 и 1.2.0 — одна версия, форма изменилась — version-not-bumped', () => {
+  it('change: version 1.2 and 1.2.0 are the same version, the shape changed: version-not-bumped', () => {
     const before = defineContract({ name: 'm', version: '1.2', schema: z.object({ a: z.string() }) });
     const after = defineContract({
       name: 'm',
@@ -173,7 +173,7 @@ describe('политика записи в снимке', () => {
     ).toContain('version-not-bumped ');
   });
 
-  it('aligned: объявленно открытый писатель против strip-читателя — нарушение (наборы полей обязаны совпасть)', () => {
+  it('aligned: a declared open writer against a strip reader is a violation (the field sets must match)', () => {
     const writer = defineContract({ name: 'm', version: '1.0.0', schema: z.looseObject({ a: z.string() }) });
     const reader = defineContract({ name: 'm', version: '1.0.0', schema: z.object({ a: z.string() }) });
     expect(
@@ -185,7 +185,7 @@ describe('политика записи в снимке', () => {
     ).toBe(true);
   });
 
-  it('известное расхождение может адресовать замечание (пример README не устаревает)', () => {
+  it('a known divergence may address a note (the README example does not go stale)', () => {
     const writer = defineContract({
       name: 'm',
       version: '1.0.0',
@@ -198,12 +198,12 @@ describe('политика записи в снимке', () => {
     );
     expect(verdict.notes.map((note) => note.code)).toEqual(['field-unread']);
     const outcome = applyKnown(verdict, {
-      'm field-unread trace': 'читатель начнёт читать trace в 1.4, до тех пор выбрасывает',
+      'm field-unread trace': 'the reader will start reading trace in 1.4, until then it drops it',
     });
     expect({ stale: outcome.stale, notes: outcome.verdict.notes.length }).toEqual({ stale: [], notes: 0 });
   });
 
-  it('only без совпадений — не «совместимо»', () => {
+  it('only without matches is not "compatible"', () => {
     const writer = defineContract({ name: 'm', version: '1.0.0', schema: z.object({ a: z.string() }) });
     const reader = defineContract({ name: 'm', version: '1.0.0', schema: z.object({ a: z.number() }) });
     let verdict: Verdict | undefined;

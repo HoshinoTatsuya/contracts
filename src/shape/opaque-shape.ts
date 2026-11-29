@@ -1,10 +1,10 @@
 import type { Shape } from '../types/shape.type';
 
 /**
- * Непрозрачный узел: `upper` — надмножество принимаемого, `lower` —
- * подмножество, принятое наверняка (нет — наверняка ничего). Вложенные
- * непрозрачные узлы схлопываются: у границы берётся её же граница, причины
- * перечисляются через «; ».
+ * An opaque node: `upper` is a superset of what is accepted, `lower` is
+ * a subset that is surely accepted (absent means surely nothing). Nested
+ * opaque nodes collapse: for a bound its own bound is taken, the reasons
+ * are listed separated by "; ".
  */
 export function opaqueShape(reason: string, upper: Shape, lower?: Shape): Shape {
   const reasons = [reason];

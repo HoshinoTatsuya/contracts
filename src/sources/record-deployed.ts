@@ -7,9 +7,9 @@ import { stableJson } from '../shape/stable-json';
 import type { DeployedRecord } from '../types/deployed-record.type';
 
 /**
- * Записать, какая ревизия другой стороны развёрнута (шаг конвейера выкатки).
- * Ревизия — полный хэш: имя ветки сдвигается, и запись перестала бы означать
- * «развёрнуто» в тот же миг, как в ветку что-то слили.
+ * Record which revision of the other side is deployed (a rollout pipeline step).
+ * The revision is a full hash: a branch name moves, and the record would stop meaning
+ * "deployed" the moment something is merged into the branch.
  */
 export function recordDeployed(
   file: string,
@@ -20,11 +20,11 @@ export function recordDeployed(
     throw new ContractDefinitionError(
       record.peer,
       'ref',
-      `ревизия ${JSON.stringify(record.ref)} — не полный хэш коммита`,
+      `revision ${JSON.stringify(record.ref)} is not a full commit hash`,
     );
   }
   if (record.snapshotPath === '' || record.peer === '') {
-    throw new ContractDefinitionError(record.peer, '', 'пустой peer или snapshotPath');
+    throw new ContractDefinitionError(record.peer, '', 'empty peer or snapshotPath');
   }
   const document: DeployedRecord = { format: CONTRACT_FORMAT.DEPLOYED, ...record, ref };
   mkdirSync(dirname(file), { recursive: true });

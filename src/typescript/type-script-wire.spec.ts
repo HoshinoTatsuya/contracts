@@ -1,4 +1,4 @@
-// biome-ignore-all lint/suspicious/noTemplateCurlyInString: исходник фикстуры содержит шаблонные типы ${…}
+// biome-ignore-all lint/suspicious/noTemplateCurlyInString: the fixture source contains template types ${…}
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -13,16 +13,16 @@ import { shapeFromTypeScript } from './shape-from-type-script';
 import { COMPILERS } from './testing/compilers.fixture';
 
 /**
- * Типы TypeScript, у которых снимок расходился с тем, что реально едет по JSON
- * или что пропускает `tsc`:
+ * TypeScript types for which the snapshot diverged from what actually travels over JSON
+ * or what `tsc` lets through:
  *
- * - необязательный член кортежа (`[string, number?]`) — может отсутствовать;
- * - член ПОСЛЕ хвоста (`[string, ...number[], boolean]`) — позиции не
- *   фиксированы, кортеж формы его не выражает;
- * - ключ-символ (`[Symbol.iterator]`) — не поле на проводе, а номер в имени
- *   (`__@iterator@37`) делал снимок недетерминированным;
- * - `${number}` в шаблоне — то, что принимает `tsc` (`1e5`, `.5`, `0x1F`);
- * - значение индексной сигнатуры `T | undefined` — JSON свойство выбрасывает.
+ * - an optional tuple member (`[string, number?]`) may be absent;
+ * - a member AFTER the rest (`[string, ...number[], boolean]`): the positions are not
+ *   fixed, the tuple shape cannot express it;
+ * - a symbol key (`[Symbol.iterator]`) is not a wire field, and the number in the name
+ *   (`__@iterator@37`) made the snapshot non-deterministic;
+ * - `${number}` in a template is what `tsc` accepts (`1e5`, `.5`, `0x1F`);
+ * - an index signature value `T | undefined`: JSON drops the property.
  */
 const root = mkdtempSync(join(tmpdir(), 'contracts-ts-wire-'));
 const file = join(root, 'types.ts');
@@ -45,9 +45,9 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-// Одна таблица на все компиляторы.
+// One table for all compilers.
 describe.each(COMPILERS)(
-  'TypeScript: кортежи, символы, шаблон ${number}, словарь с undefined — %s (%s)',
+  'TypeScript: tuples, symbols, template ${number}, a record with undefined: %s (%s)',
   (compiler) => {
     let program: TypeScriptProgram;
     beforeAll(() => {
@@ -58,14 +58,14 @@ describe.each(COMPILERS)(
     });
     const shapeOf = (type: string): Shape => shapeFromTypeScript({ file, type, program });
 
-    it('необязательный член кортежа — объединение с undefined', () => {
+    it('an optional tuple member is a union with undefined', () => {
       expect(field(shapeOf('Optional'), 't')).toEqual({
         kind: 'tuple',
         items: [{ kind: 'string' }, { kind: 'union', options: [{ kind: 'number' }, { kind: 'undefined' }] }],
       });
     });
 
-    it('необязательный член кортежа при exactOptionalPropertyTypes — тоже может отсутствовать', () => {
+    it('an optional tuple member with exactOptionalPropertyTypes may also be absent', () => {
       const tsconfig = join(root, 'tsconfig.exact.json');
       writeFileSync(
         tsconfig,
@@ -85,10 +85,10 @@ describe.each(COMPILERS)(
       }
     });
 
-    it('член после хвоста — opaque с границей «массив из любого члена», а не неверный порядок', () => {
+    it('a member after the rest is opaque with the bound "an array of any member", not a wrong order', () => {
       expect(field(shapeOf('Middle'), 't')).toEqual({
         kind: 'opaque',
-        reason: 'кортеж с членами после хвоста: позиции членов не фиксированы',
+        reason: 'a tuple with members after the rest: member positions are not fixed',
         upper: {
           kind: 'array',
           element: { kind: 'union', options: [{ kind: 'boolean' }, { kind: 'number' }, { kind: 'string' }] },
@@ -97,7 +97,7 @@ describe.each(COMPILERS)(
       });
     });
 
-    it('ключ-символ в снимок не попадает', () => {
+    it('a symbol key does not get into the snapshot', () => {
       expect(shapeOf('WithIterator')).toEqual({
         kind: 'object',
         fields: { a: { optional: false, shape: { kind: 'number' } } },
@@ -110,11 +110,11 @@ describe.each(COMPILERS)(
       });
     });
 
-    it('${number} принимает то, что пропускает tsc, и не принимает пустое и не число', () => {
+    it('${number} accepts what tsc lets through and does not accept an empty string or a non-number', () => {
       const template = field(shapeOf('Tpl'), 'id');
       expect(template.kind).toBe('template');
       const pattern = new RegExp((template as { pattern: string }).pattern);
-      // Эти строки компилятор принял в фикстуре выше (программа без ошибок).
+      // These strings were accepted by the compiler in the fixture above (a program without errors).
       expect(['id-1e5', 'id-.5', 'id-0x1F', 'id- 7', 'id-1'].map((value) => pattern.test(value))).toEqual([
         true,
         true,
@@ -131,7 +131,7 @@ describe.each(COMPILERS)(
       expect(regexOf(`/${(template as { pattern: string }).pattern}/`)).not.toBeNull();
     });
 
-    it('значение словаря без undefined: JSON его выбрасывает', () => {
+    it('a record value without undefined: JSON drops it', () => {
       expect(field(shapeOf('Dict'), 'd')).toEqual({
         kind: 'record',
         key: { kind: 'string' },
@@ -139,7 +139,7 @@ describe.each(COMPILERS)(
       });
     });
 
-    it('контроль: фикстура компилируется без ошибок (TypeScript 5.9)', () => {
+    it('control: the fixture compiles without errors (TypeScript 5.9)', () => {
       const control = ts.createProgram([file], {
         strict: true,
         noEmit: true,

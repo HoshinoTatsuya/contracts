@@ -17,26 +17,26 @@ import { toVerdict } from './to-verdict';
 import { withRootField } from './with-root-field';
 
 /**
- * Сверка снимков ДВУХ сторон контракта (своей и другой, развёрнутой или из
- * её репозитория). Направление каждого контракта берётся из ролей: то, что
- * пишет одна сторона, обязана принять другая.
+ * Comparison of the snapshots of the TWO sides of a contract (ours and the other one, deployed or from
+ * its repository). The direction of every contract comes from the roles: what
+ * one side writes, the other must accept.
  *
- * - контракт есть у одной стороны и нет у другой — нарушение (сообщения уходят
- *   в никуда или читаются из ниоткуда); то, что законно, вносится в `known`;
- * - разные мажоры — нарушение: читатель отвергнет каждое сообщение;
- * - поле версии писателя не то, что ищет читатель, — нарушение, если читатель
- *   не принимает payload без версии (`legacyVersion`); принимает — замечание;
- *   поле версии писателя сверяется как часть его формы: строгий читатель,
- *   типизированный `catchall`, корень-словарь и поле того же имени другого
- *   типа — нарушения формы;
- * - `mirror` — формы, значения на проводе и политика (поле версии,
- *   `legacyVersion`, `extraFields`) обязаны совпасть целиком, роли не важны;
- *   иначе — `compareShapes` по каждому направлению (с политикой записи
- *   писателя) и `compareWire`;
- * - образцы писателя проверяются формой читателя;
- * - `only` — выборка контрактов; имя, которого нет ни у одной стороны, и
- *   пустая выборка — отказ `ContractDefinitionError`: «совместимо» на пустой
- *   выборке ничего не доказывает.
+ * - a contract on one side and not on the other is a violation (messages go
+ *   nowhere or are read from nowhere); what is legitimate is added to `known`;
+ * - different majors are a violation: the reader will reject every message;
+ * - a writer version field that is not the one the reader looks for is a violation if the reader
+ *   does not accept a payload without a version (`legacyVersion`); if it does, a note;
+ *   the writer's version field is compared as part of its shape: a strict reader,
+ *   a typed `catchall`, a record root and a field with the same name of another
+ *   type are shape violations;
+ * - `mirror`: the shapes, wire values and policy (version field,
+ *   `legacyVersion`, `extraFields`) must match entirely, roles do not matter;
+ *   otherwise `compareShapes` in every direction (with the writer's writer policy)
+ *   and `compareWire`;
+ * - writer examples are checked by the reader's shape;
+ * - `only` is a selection of contracts; a name that neither side has, and
+ *   an empty selection, are a `ContractDefinitionError` rejection: "compatible" on an empty
+ *   selection proves nothing.
  */
 export function compareSnapshots(
   mine: SnapshotDocument,
@@ -48,7 +48,7 @@ export function compareSnapshots(
   } = {},
 ): Verdict {
   const mode = options.mode ?? 'compatible';
-  const [here, there] = options.labels ?? ['здесь', 'у другой стороны'];
+  const [here, there] = options.labels ?? ['here', 'on the other side'];
   const violations: Finding[] = [];
   const unproven: Finding[] = [];
   const notes: Finding[] = [];
@@ -56,14 +56,14 @@ export function compareSnapshots(
   if (options.only !== undefined) {
     const only = options.only.map((name) => name.trim()).filter((name) => name !== '');
     if (only.length === 0) {
-      throw new ContractDefinitionError('only', '', 'выборка контрактов пуста — сверять нечего');
+      throw new ContractDefinitionError('only', '', 'the contract selection is empty: nothing to compare');
     }
     const absent = only.filter((name) => !all.includes(name));
     if (absent.length > 0) {
       throw new ContractDefinitionError(
         'only',
         '',
-        `в выборке контракты, которых нет ни ${here}, ни ${there}: ${absent.join(', ')}`,
+        `the selection has contracts that exist neither ${here} nor ${there}: ${absent.join(', ')}`,
       );
     }
   }
@@ -84,12 +84,12 @@ export function compareSnapshots(
   const writes = (snapshot: ContractSnapshot): boolean => snapshot.role !== 'reader';
   const reads = (snapshot: ContractSnapshot): boolean => snapshot.role !== 'writer';
   /**
-   * Поле версии — часть payload: писатель кладёт СВОЁ поле (`versionField`
-   * его снимка) со своей версией, читатель снимает СВОЁ перед разбором. Форма
-   * писателя сверяется вместе с его полем версии, форма читателя — с полем,
-   * которое он снимает, поэтому строгий читатель, типизированный `catchall`,
-   * корень-словарь и поле с тем же именем другого типа видны как нарушения
-   * формы, а не как замечание.
+   * The version field is part of the payload: the writer puts ITS field (`versionField`
+   * of its snapshot) with its version, the reader strips ITS field before parsing. The writer
+   * shape is compared together with its version field, the reader shape with the field
+   * it strips, so a strict reader, a typed `catchall`,
+   * a record root and a field with the same name of another type show up as shape
+   * violations, not as a note.
    */
   const writerWire = (writer: ContractSnapshot): Shape =>
     writer.versionField === null
@@ -102,7 +102,7 @@ export function compareSnapshots(
     reader.versionField === null
       ? reader.shape
       : withRootField(reader.shape, reader.versionField, { optional: true, shape: { kind: 'unknown' } });
-  /** Найдёт ли читатель версию, которую кладёт писатель. */
+  /** Whether the reader will find the version the writer puts. */
   const versionFields = (
     name: string,
     writer: ContractSnapshot,
@@ -112,27 +112,27 @@ export function compareSnapshots(
     if (writer.versionField === reader.versionField) {
       return;
     }
-    const message = `${direction}: поле версии у писателя ${JSON.stringify(writer.versionField)}, читатель ищет ${JSON.stringify(reader.versionField)}`;
+    const message = `${direction}: the writer version field is ${JSON.stringify(writer.versionField)}, the reader looks for ${JSON.stringify(reader.versionField)}`;
     if (reader.versionField === null) {
-      // Поле версии придёт читателю обычным полем: что он с ним сделает, решает сверка формы.
+      // The version field will reach the reader as an ordinary field: what it does with it is decided by the shape comparison.
       notes.push({
         contract: name,
         code: FINDING_CODE.versionFieldMismatch,
         path: '',
-        message: `${message}: читатель версию не читает, поле придёт ему обычным полем`,
+        message: `${message}: the reader does not read the version, the field will reach it as an ordinary field`,
       });
     } else if (reader.legacyVersion === null) {
-      whole(name, FINDING_CODE.versionFieldMismatch, `${message}: читатель не найдёт версию`);
+      whole(name, FINDING_CODE.versionFieldMismatch, `${message}: the reader will not find the version`);
     } else {
       notes.push({
         contract: name,
         code: FINDING_CODE.versionFieldMismatch,
         path: '',
-        message: `${message}: payload прочитается как legacyVersion ${reader.legacyVersion}`,
+        message: `${message}: the payload will be read as legacyVersion ${reader.legacyVersion}`,
       });
     }
   };
-  /** Сверка формы писателя (с его полем версии) с формой читателя (без его поля версии). */
+  /** Comparing the writer shape (with its version field) with the reader shape (without its version field). */
   const directedShapes = (
     name: string,
     writer: ContractSnapshot,
@@ -144,7 +144,7 @@ export function compareSnapshots(
       mode: mode === 'aligned' ? 'aligned' : 'compatible',
       writerExtraFields: writer.extraFields,
     });
-    // «Читатель не читает поле версии» уже сказано замечанием version-field-mismatch.
+    // "The reader does not read the version field" is already said by the version-field-mismatch note.
     const own = (finding: Finding): boolean =>
       !(finding.code === FINDING_CODE.fieldUnread && finding.path === writer.versionField) &&
       !(finding.code === FINDING_CODE.fieldUnsent && finding.path === reader.versionField);
@@ -174,7 +174,9 @@ export function compareSnapshots(
       whole(
         name,
         FINDING_CODE.contractMissing,
-        own === undefined ? `контракт есть ${there}, нет ${here}` : `контракт есть ${here}, нет ${there}`,
+        own === undefined
+          ? `the contract exists ${there}, not ${here}`
+          : `the contract exists ${here}, not ${there}`,
       );
       continue;
     }
@@ -184,7 +186,7 @@ export function compareSnapshots(
       whole(
         name,
         FINDING_CODE.majorMismatch,
-        `мажор ${here} ${own.version}, ${there} ${theirs.version}: читатель отвергнет каждое сообщение`,
+        `major ${here} ${own.version}, ${there} ${theirs.version}: the reader will reject every message`,
       );
       continue;
     }
@@ -203,34 +205,34 @@ export function compareSnapshots(
           );
         }
       };
-      // Версии сравниваются разобранными: `1.2` и `1.2.0` — одна версия.
+      // Versions are compared parsed: `1.2` and `1.2.0` are the same version.
       if (!sameVersion(own.version, theirs.version)) {
-        policy('версия', own.version, theirs.version);
+        policy('version', own.version, theirs.version);
       }
-      policy('поле версии', own.versionField, theirs.versionField, FINDING_CODE.versionFieldMismatch);
+      policy('version field', own.versionField, theirs.versionField, FINDING_CODE.versionFieldMismatch);
       if (!sameVersion(own.legacyVersion, theirs.legacyVersion)) {
         policy('legacyVersion', own.legacyVersion, theirs.legacyVersion);
       }
-      policy('политика записи extraFields', own.extraFields, theirs.extraFields);
+      policy('writer policy extraFields', own.extraFields, theirs.extraFields);
       for (const finding of diffShapes(own.shape, theirs.shape, { contract: name, labels: [here, there] })) {
         (finding.code === FINDING_CODE.notProven ? unproven : violations).push(finding);
       }
       directed(
         compareWire(own.wire, theirs.wire, { contract: name, mode, labels: [here, there] }),
-        'значения на проводе',
+        'wire values',
       );
       continue;
     }
     let paired = false;
     if (writes(own) && reads(theirs)) {
       paired = true;
-      const direction = `${here} пишет → ${there} читает`;
+      const direction = `writer ${here} → reader ${there}`;
       versionFields(name, own, theirs, direction);
       directedShapes(name, own, theirs, direction);
     }
     if (writes(theirs) && reads(own)) {
       paired = true;
-      const direction = `${there} пишет → ${here} читает`;
+      const direction = `writer ${there} → reader ${here}`;
       versionFields(name, theirs, own, direction);
       directedShapes(name, theirs, own, direction);
     }
@@ -238,12 +240,12 @@ export function compareSnapshots(
       whole(
         name,
         FINDING_CODE.rolesMismatch,
-        `роль ${here} «${own.role}», ${there} «${theirs.role}»: никто не пишет то, что читает другая сторона`,
+        `role ${here} "${own.role}", ${there} "${theirs.role}": nobody writes what the other side reads`,
       );
     }
     directed(
       compareWire(own.wire, theirs.wire, { contract: name, mode, labels: [here, there] }),
-      'значения на проводе',
+      'wire values',
     );
   }
 

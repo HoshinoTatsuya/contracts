@@ -1,5 +1,5 @@
 /**
- * Роль стороны в контракте: пишет (кладёт в очередь, шлёт запрос), читает или
- * и то и другое. От роли зависит НАПРАВЛЕНИЕ проверки совместимости.
+ * The role of a side in a contract: it writes (puts into a queue, sends a request), reads or
+ * both. The DIRECTION of the compatibility check depends on the role.
  */
 export type ContractRole = 'writer' | 'reader' | 'both';

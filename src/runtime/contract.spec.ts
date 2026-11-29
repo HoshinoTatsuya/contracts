@@ -21,11 +21,11 @@ const errorOf = (action: () => unknown): unknown => {
   } catch (error) {
     return error;
   }
-  throw new Error('ожидался отказ');
+  throw new Error('a rejection was expected');
 };
 
-describe('контракт на рантайме: запись', () => {
-  it('кладёт версию в поле версии', () => {
+describe('contract at runtime: writing', () => {
+  it('puts the version into the version field', () => {
     expect(make().write({ taskId: 't', hosts: [] })).toEqual({
       taskId: 't',
       hosts: [],
@@ -38,7 +38,7 @@ describe('контракт на рантайме: запись', () => {
     });
   });
 
-  it('поле вне контракта писателю класть нельзя (кроме unknownFields: keep)', () => {
+  it('the writer may not put a field outside the contract (except unknownFields: keep)', () => {
     const error = errorOf(() => make().write({ taskId: 't', hosts: [{ name: 'a', extra: 1 }] } as never));
     expect(error).toBeInstanceOf(ContractPayloadError);
     expect((error as ContractPayloadError).issues.map((issue) => issue.path)).toEqual(['hosts[0].extra']);
@@ -50,14 +50,14 @@ describe('контракт на рантайме: запись', () => {
     });
   });
 
-  it('неверный payload писателя — отказ с путём', () => {
+  it('an invalid writer payload is a rejection with a path', () => {
     const error = errorOf(() => make().write({ taskId: 1, hosts: [] } as never)) as ContractPayloadError;
     expect(error.issues.map((issue) => issue.path)).toEqual(['taskId']);
   });
 });
 
-describe('контракт на рантайме: терпимое чтение', () => {
-  it('неизвестные поля выбрасываются, о них сообщает наблюдатель с путями', () => {
+describe('contract at runtime: tolerant reading', () => {
+  it('unknown fields are dropped, the observer reports them with paths', () => {
     const seen: unknown[] = [];
     const contract = make({ observer: { unknownFields: (event) => seen.push(event) } });
     const result = contract.read({
@@ -77,7 +77,7 @@ describe('контракт на рантайме: терпимое чтение'
     ]);
   });
 
-  it('unknownFields: keep — неизвестные поля сохраняются (пересылка не теряет полей нового писателя)', () => {
+  it('unknownFields: keep: unknown fields are kept (forwarding does not lose the new writer fields)', () => {
     const result = make({ unknownFields: 'keep' }).read({
       contractVersion: '1.2.0',
       taskId: 't',
@@ -87,13 +87,13 @@ describe('контракт на рантайме: терпимое чтение'
     expect(result.data).toEqual({ taskId: 't', trace: 'x', hosts: [{ name: 'a', weight: 2 }] });
   });
 
-  it('без неизвестных полей наблюдатель молчит', () => {
+  it('without unknown fields the observer stays silent', () => {
     const unknownFields = jest.fn();
     make({ observer: { unknownFields } }).read({ contractVersion: '1.2.0', taskId: 't', hosts: [] });
     expect(unknownFields).not.toHaveBeenCalled();
   });
 
-  it('нет обязательного поля — отказ с путём', () => {
+  it('a missing required field is a rejection with a path', () => {
     const error = errorOf(() =>
       make().read({ contractVersion: '1.2.0', hosts: [{}] }),
     ) as ContractPayloadError;
@@ -102,16 +102,16 @@ describe('контракт на рантайме: терпимое чтение'
     expect(error.message).toContain('taskId');
   });
 
-  it('не объект — отказ', () => {
-    expect(() => make().read('строка')).toThrow(ContractPayloadError);
-    expect(() => make().read(null)).toThrow('ожидался объект, пришло null');
+  it('not an object is a rejection', () => {
+    expect(() => make().read('a string')).toThrow(ContractPayloadError);
+    expect(() => make().read(null)).toThrow('expected an object, got null');
   });
 });
 
-describe('контракт на рантайме: версия', () => {
+describe('contract at runtime: version', () => {
   const payload = { taskId: 't', hosts: [] };
 
-  it('чужой мажор — отказ, а не терпимое чтение', () => {
+  it('a foreign major is a rejection, not tolerant reading', () => {
     const error = errorOf(() =>
       make().read({ ...payload, contractVersion: '2.0.0' }),
     ) as ContractVersionError;
@@ -125,7 +125,7 @@ describe('контракт на рантайме: версия', () => {
     ).toBeInstanceOf(ContractVersionError);
   });
 
-  it('нет версии — отказ; legacyVersion — принят как прежняя версия, с сообщением наблюдателю', () => {
+  it('no version is a rejection; legacyVersion is accepted as the previous version, with a message to the observer', () => {
     expect((errorOf(() => make().read(payload)) as ContractVersionError).reason).toBe('missing');
     const legacyPayload = jest.fn();
     const result = make({ legacyVersion: '1.0.0', observer: { legacyPayload } }).read(payload);
@@ -133,7 +133,7 @@ describe('контракт на рантайме: версия', () => {
     expect(legacyPayload).toHaveBeenCalledWith({ contract: 'scan-task', assumedVersion: '1.0.0' });
   });
 
-  it('версия не разобрана — отказ', () => {
+  it('version not parsed is a rejection', () => {
     for (const received of ['1', 'v1.2.0', '1.2.0-rc', 12, '01.2']) {
       expect([
         received,
@@ -143,7 +143,7 @@ describe('контракт на рантайме: версия', () => {
     }
   });
 
-  it('писатель новее по минору — читается, наблюдатель узнаёт; старше — молча', () => {
+  it('a writer newer by minor is read, the observer learns about it; older silently', () => {
     const newerVersion = jest.fn();
     const contract = make({ observer: { newerVersion } });
     expect(contract.read({ ...payload, contractVersion: '1.3.0' }).version).toBe('1.3.0');
@@ -153,68 +153,68 @@ describe('контракт на рантайме: версия', () => {
     ]);
   });
 
-  it('упавший хук наблюдателя не роняет чтение — уходит предупреждением процесса', () => {
+  it('a failed observer hook does not break reading: it goes out as a process warning', () => {
     const warn = jest.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
     const contract = make({
       observer: {
         unknownFields: () => {
-          throw new Error('метрика недоступна');
+          throw new Error('metric unavailable');
         },
       },
     });
     expect(contract.read({ ...payload, contractVersion: '1.2.0', x: 1 }).data).toEqual(payload);
     expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining('метрика недоступна'),
+      expect.stringContaining('metric unavailable'),
       'ContractObserverWarning',
     );
   });
 
-  it('versionField: null — версия не едет и не требуется', () => {
+  it('versionField: null: the version does not travel and is not required', () => {
     const contract = make({ versionField: null });
     expect(contract.write(payload)).toEqual(payload);
     expect(contract.read(payload).version).toBe('1.2.0');
   });
 });
 
-describe('контракт на рантайме: объявление', () => {
-  it('неразобранная версия, пустое имя, legacyVersion чужого мажора — отказ', () => {
+describe('contract at runtime: declaration', () => {
+  it('an unparsed version, an empty name, legacyVersion of a foreign major are a rejection', () => {
     expect(() => make({ version: '1' })).toThrow(ContractDefinitionError);
-    expect(() => make({ name: ' ' })).toThrow('имя контракта пустое');
+    expect(() => make({ name: ' ' })).toThrow('the contract name is empty');
     expect(() => make({ legacyVersion: '0.9.0' })).toThrow('legacyVersion');
   });
 
-  it('схема сама объявляет поле версии или корень не объект — отказ', () => {
+  it('the schema itself declares the version field or the root is not an object: a rejection', () => {
     expect(() => make({ schema: z.object({ contractVersion: z.string() }) })).toThrow(
-      'схема сама объявляет поле версии',
+      'the schema itself declares the version field',
     );
-    expect(() => make({ schema: z.array(z.string()) })).toThrow('корень схемы — не объект');
+    expect(() => make({ schema: z.array(z.string()) })).toThrow('the schema root is not an object');
     expect(() => make({ schema: z.array(z.string()), versionField: null })).not.toThrow();
   });
 
-  it('образец, не проходящий схему или JSON, — отказ при объявлении', () => {
+  it('an example that does not pass the schema or JSON is a rejection at declaration', () => {
     expect(() => make({ examples: [{ taskId: 1, hosts: [] }] })).toThrow('examples[0]');
     expect(() => make({ examples: [{ taskId: 't', hosts: [] }] }).examples).not.toThrow();
   });
 
-  it('значения на проводе: построитель ключа снимается шаблоном', () => {
+  it('wire values: a key builder is taken as a template', () => {
     const contract = make({
       wire: { queue: 'scan-tasks', keys: { lock: (id: string) => `scan:lock:${id}` }, ttlMs: 60_000 },
     });
     expect(contract.wireValues).toEqual({
       queue: { type: 'string', value: 'scan-tasks' },
-      // biome-ignore lint/suspicious/noTemplateCurlyInString: подстановка построителя ключа в снимке — буквальный текст
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: a key builder substitution in the snapshot is literal text
       'keys.lock': { type: 'template', arity: 1, value: 'scan:lock:${0}' },
       ttlMs: { type: 'number', value: 60_000 },
     });
-    expect(() => make({ wire: { bad: () => 1 } })).toThrow('построитель ключа вернул не строку');
+    expect(() => make({ wire: { bad: () => 1 } })).toThrow('the key builder returned a non-string');
     expect(() => make({ wire: { bad: Number.NaN } })).toThrow('wire:bad');
   });
 
-  it('асинхронная схема — отказ на разборе, а не промис вместо данных', () => {
+  it('an asynchronous schema is a rejection on parse, not a promise instead of data', () => {
     const contract = make({
       schema: z.object({ a: z.string().refine(async () => true) }),
       versionField: null,
     });
-    expect(() => contract.read({ a: 'x' })).toThrow('асинхронная схема');
+    expect(() => contract.read({ a: 'x' })).toThrow('an asynchronous schema');
   });
 });

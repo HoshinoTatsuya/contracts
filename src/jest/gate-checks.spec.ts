@@ -14,9 +14,9 @@ import type { GateCheck } from '../types/gate-check.type';
 import { gateChecks } from './gate-checks';
 
 /**
- * Логика гейта — в процессе спеки, на исходнике: каждая проверка на
- * зелёном случае и на своём красном, с текстом причины. Регистрацию в jest
- * отдельно проверяет `contracts-gate.spec.ts` на проекте-фикстуре.
+ * The gate logic runs in the spec process, on the source: every check on
+ * its green case and on its own red one, with the reason text. The registration in jest
+ * is checked separately by `contracts-gate.spec.ts` on a fixture project.
  */
 let root = '';
 beforeEach(() => {
@@ -35,7 +35,7 @@ const writerSnapshot = (schema: z.ZodType, examples: unknown[] = []) =>
   );
 const run = (check: GateCheck | undefined): string => {
   if (check === undefined) {
-    return 'нет проверки';
+    return 'no check';
   }
   try {
     check.run();
@@ -57,8 +57,8 @@ const commit = (document: string): void => {
   writeFileSync(join(root, 'contracts.snapshot.json'), document);
 };
 
-describe('gateChecks: состав', () => {
-  it('имена проверок — по порядку; заголовок по умолчанию и свой', () => {
+describe('gateChecks: composition', () => {
+  it('check names in order; the default title and a custom one', () => {
     writeFileSync(join(root, 'prev.json'), serializeSnapshot(createSnapshot({ reads: [reader()] })));
     writeFileSync(join(root, 'peer.json'), writerSnapshot(z.object({ id: z.string() })));
     const gate = gateChecks(
@@ -66,37 +66,37 @@ describe('gateChecks: состав', () => {
         previous: { source: { kind: 'file', path: 'prev.json' } },
         peers: [
           {
-            name: 'писатель',
+            name: 'producer',
             source: { kind: 'file', path: 'peer.json' },
             mode: 'aligned',
-            known: { 'task field-unread x': 'причина длиннее тридцати символов ради проверки' },
+            known: { 'task field-unread x': 'a reason longer than thirty characters for the check' },
           },
         ],
       }),
     );
-    expect(gate.title).toBe('контракты');
+    expect(gate.title).toBe('contracts');
     expect(gate.checks.map((check) => check.name)).toEqual([
-      'снимок совпадает с закоммиченным (contracts.snapshot.json)',
-      'выборка не выродилась: контрактов не меньше 1',
-      'изменение против file:prev.json: прежний снимок добыт',
-      'изменение против file:prev.json: нарушений вне известных расхождений нет',
-      'изменение против file:prev.json: «не доказано» вне известных расхождений нет',
-      'писатель: снимок другой стороны добыт (file:peer.json)',
-      'писатель: совместимость (aligned): нарушений вне известных расхождений нет',
-      'писатель: совместимость (aligned): «не доказано» вне известных расхождений нет',
-      'писатель: совместимость (aligned): известные расхождения — с причиной и всё ещё есть',
+      'the snapshot matches the committed one (contracts.snapshot.json)',
+      'the sample did not degenerate: at least 1 contract(s)',
+      'change against file:prev.json: the previous snapshot is obtained',
+      'change against file:prev.json: no violations outside the known divergences',
+      'change against file:prev.json: no "not proven" outside the known divergences',
+      "producer: the other side's snapshot is obtained (file:peer.json)",
+      'producer: compatibility (aligned): no violations outside the known divergences',
+      'producer: compatibility (aligned): no "not proven" outside the known divergences',
+      'producer: compatibility (aligned): known divergences have a reason and still exist',
     ]);
-    expect(gateChecks(options({ title: 'мои' })).title).toBe('мои');
+    expect(gateChecks(options({ title: 'mine' })).title).toBe('mine');
     expect(gateChecks(options()).checks).toHaveLength(2);
   });
 
-  it('известные расхождения не заданы или пусты — своей проверки нет', () => {
+  it('known divergences not set or empty: no check of their own', () => {
     for (const known of [undefined, {}]) {
       const names = gateChecks(
         options({
           peers: [
             {
-              name: 'писатель',
+              name: 'producer',
               source: { kind: 'file', path: 'peer.json' },
               ...(known === undefined ? {} : { known }),
             },
@@ -104,29 +104,29 @@ describe('gateChecks: состав', () => {
         }),
       ).checks.map((check) => check.name);
       expect(names).toEqual([
-        'снимок совпадает с закоммиченным (contracts.snapshot.json)',
-        'выборка не выродилась: контрактов не меньше 1',
-        'писатель: снимок другой стороны добыт (file:peer.json)',
-        'писатель: совместимость (compatible): нарушений вне известных расхождений нет',
-        'писатель: совместимость (compatible): «не доказано» вне известных расхождений нет',
+        'the snapshot matches the committed one (contracts.snapshot.json)',
+        'the sample did not degenerate: at least 1 contract(s)',
+        "producer: the other side's snapshot is obtained (file:peer.json)",
+        'producer: compatibility (compatible): no violations outside the known divergences',
+        'producer: compatibility (compatible): no "not proven" outside the known divergences',
       ]);
     }
   });
 
-  it.each([0, -1, Number.NaN])('minContracts %p — отказ регистрации', (minContracts) => {
-    expect(() => gateChecks(options({ minContracts }))).toThrow('minContracts обязан быть не меньше 1');
+  it.each([0, -1, Number.NaN])('minContracts %p is a registration rejection', (minContracts) => {
+    expect(() => gateChecks(options({ minContracts }))).toThrow('minContracts must be at least 1');
   });
 });
 
-describe('gateChecks: снимок и выборка', () => {
-  it('нет закоммиченного снимка — красная; CONTRACTS_UPDATE=1 записывает через форматтер; совпал — зелёная', () => {
-    // Запись снимка разрешена только вне CI (отказ в CI — отдельная проверка): переменную CI раннера убрать.
+describe('gateChecks: snapshot and sample', () => {
+  it('no committed snapshot is red; CONTRACTS_UPDATE=1 writes through the formatter; matched is green', () => {
+    // Writing the snapshot is allowed only outside CI (the rejection in CI is a separate check): remove the runner's CI variable.
     const savedCi = process.env.CI;
     delete process.env.CI;
     try {
       const [committed] = gateChecks(options()).checks;
       expect(run(committed)).toBe(
-        'Error: нет закоммиченного снимка contracts.snapshot.json: собрать — CONTRACTS_UPDATE=1',
+        'Error: no committed snapshot contracts.snapshot.json: build it with CONTRACTS_UPDATE=1',
       );
       process.env[CONTRACT_FORMAT.UPDATE_ENV] = '1';
       const formatted: string[] = [];
@@ -141,14 +141,14 @@ describe('gateChecks: снимок и выборка', () => {
     }
   });
 
-  it('снимок устарел — красная с именем контракта', () => {
+  it('a stale snapshot is red with the contract name', () => {
     commit(serializeSnapshot(createSnapshot({ reads: [reader(z.object({ id: z.number() }))] })));
     expect(run(gateChecks(options()).checks[0])).toBe(
-      'Error: снимок contracts.snapshot.json устарел: task — пересобрать (CONTRACTS_UPDATE=1)',
+      'Error: snapshot contracts.snapshot.json is stale: task; rebuild it (CONTRACTS_UPDATE=1)',
     );
   });
 
-  it('контракт только в закоммиченном — тоже устарел', () => {
+  it('a contract only in the committed one is stale too', () => {
     commit(
       serializeSnapshot(
         createSnapshot({
@@ -156,27 +156,27 @@ describe('gateChecks: снимок и выборка', () => {
         }),
       ),
     );
-    expect(run(gateChecks(options()).checks[0])).toContain('устарел: gone —');
+    expect(run(gateChecks(options()).checks[0])).toContain('is stale: gone;');
   });
 
-  it('устаревшие контракты перечислены по имени, по порядку', () => {
+  it('stale contracts are listed by name, in order', () => {
     const named = (name: string) => defineContract({ name, version: '1.0.0', schema: z.object({}) });
     commit(serializeSnapshot(createSnapshot({ reads: [reader(), named('zeta')] })));
     const checks = gateChecks(
       options({ snapshot: () => createSnapshot({ reads: [reader(), named('alpha')] }) }),
     ).checks;
     expect(run(checks[0])).toBe(
-      'Error: снимок contracts.snapshot.json устарел: alpha, zeta — пересобрать (CONTRACTS_UPDATE=1)',
+      'Error: snapshot contracts.snapshot.json is stale: alpha, zeta; rebuild it (CONTRACTS_UPDATE=1)',
     );
   });
 
-  it('выборка выродилась — красная с числом', () => {
+  it('a degenerated sample is red with the number', () => {
     const checks = gateChecks(options({ minContracts: 2 })).checks;
-    expect(run(checks[1])).toBe('Error: контрактов в снимке 1, ожидалось не меньше 2');
+    expect(run(checks[1])).toBe('Error: the snapshot has 1 contract(s), expected at least 2');
     expect(run(gateChecks(options({ minContracts: 1 })).checks[1])).toBe('ok');
   });
 
-  it('снимок своей стороны собирается один раз на все проверки', () => {
+  it('our side snapshot is built once for all checks', () => {
     let calls = 0;
     commit(serializeSnapshot(createSnapshot({ reads: [reader()] })));
     const checks = gateChecks(
@@ -194,126 +194,130 @@ describe('gateChecks: снимок и выборка', () => {
   });
 });
 
-describe('gateChecks: другая сторона', () => {
+describe('gateChecks: the other side', () => {
   type Peer = NonNullable<ContractsGateOptions['peers']>[number];
   const peerChecks = (over: Partial<Peer> = {}, base: Partial<ContractsGateOptions> = {}) =>
     gateChecks(
       options({
-        peers: [{ name: 'писатель', source: { kind: 'file', path: 'peer.json' }, ...over }],
+        peers: [{ name: 'producer', source: { kind: 'file', path: 'peer.json' }, ...over }],
         ...base,
       }),
     ).checks;
 
-  it('снимок не добыт — красные «добыт» и совместимость, а не пропуск', () => {
+  it('snapshot not obtained: "obtained" and compatibility are red, not skipped', () => {
     const checks = peerChecks();
-    expect(run(byName(checks, 'снимок другой стороны добыт'))).toMatch(/^PeerSnapshotUnavailableError: /);
-    expect(() => byName(checks, 'нарушений')?.run()).toThrow(PeerSnapshotUnavailableError);
-    expect(() => byName(checks, '«не доказано»')?.run()).toThrow(PeerSnapshotUnavailableError);
+    expect(run(byName(checks, "the other side's snapshot is obtained"))).toMatch(
+      /^PeerSnapshotUnavailableError: /,
+    );
+    expect(() => byName(checks, 'violations')?.run()).toThrow(PeerSnapshotUnavailableError);
+    expect(() => byName(checks, '"not proven"')?.run()).toThrow(PeerSnapshotUnavailableError);
   });
 
-  it('совместимо — все зелёные; относительный путь — от root', () => {
+  it('compatible: all green; a relative path is from root', () => {
     writeFileSync(join(root, 'peer.json'), writerSnapshot(z.object({ id: z.string() })));
     const checks = peerChecks();
     expect(checks.slice(2).map(run)).toEqual(['ok', 'ok', 'ok']);
   });
 
-  it('добытый снимок кэшируется: файл исчез после первой проверки — проверки не падают', () => {
+  it('an obtained snapshot is cached: the file disappeared after the first check, the checks do not fail', () => {
     writeFileSync(join(root, 'peer.json'), writerSnapshot(z.object({ id: z.string() })));
     const checks = peerChecks();
-    expect(run(byName(checks, 'добыт'))).toBe('ok');
+    expect(run(byName(checks, 'obtained'))).toBe('ok');
     unlinkSync(join(root, 'peer.json'));
-    expect(run(byName(checks, 'нарушений'))).toBe('ok');
+    expect(run(byName(checks, 'violations'))).toBe('ok');
   });
 
-  it('нарушение — красная с адресом находки; «не доказано» — своя проверка', () => {
+  it('a violation is red with the finding address; "not proven" is its own check', () => {
     writeFileSync(join(root, 'peer.json'), writerSnapshot(z.object({ id: z.number() })));
     const checks = peerChecks();
-    expect(run(byName(checks, 'нарушений'))).toContain('нарушений 1:\n  task type-changed id — ');
-    expect(run(byName(checks, '«не доказано»'))).toBe('ok');
+    expect(run(byName(checks, 'violations'))).toContain('1 violation(s):\n  task type-changed id — ');
+    expect(run(byName(checks, '"not proven"'))).toBe('ok');
   });
 
-  it('нарушения — по строке на находку, с метками сторон', () => {
+  it('violations: one line per finding, with side labels', () => {
     writeFileSync(join(root, 'peer.json'), writerSnapshot(z.object({ id: z.number(), n: z.number() })));
     const checks = peerChecks(
       {},
       { snapshot: () => createSnapshot({ reads: [reader(z.object({ id: z.string(), n: z.string() }))] }) },
     );
-    expect(run(byName(checks, 'нарушений'))).toBe(
+    expect(run(byName(checks, 'violations'))).toBe(
       [
-        'Error: писатель: совместимость (compatible): нарушений 2:',
-        '  task type-changed id — писатель пишет → здесь читает: «id»: писатель шлёт число, читатель ждёт строка',
-        '  task type-changed n — писатель пишет → здесь читает: «n»: писатель шлёт число, читатель ждёт строка',
+        'Error: producer: compatibility (compatible): 2 violation(s):',
+        '  task type-changed id — writer producer → reader here: "id": the writer sends number, the reader expects string',
+        '  task type-changed n — writer producer → reader here: "n": the writer sends number, the reader expects string',
       ].join('\n'),
     );
   });
 
-  it('известные: несколько устаревших и несколько без причины — все по именам', () => {
+  it('known: several stale and several without a reason, all by name', () => {
     writeFileSync(join(root, 'peer.json'), writerSnapshot(z.object({ id: z.number(), n: z.number() })));
-    const reason = 'читатель переходит на число в следующем релизе, до тех пор допущено';
+    const reason = 'the reader moves to a number in the next release, allowed until then';
     const checks = peerChecks(
       {
         known: {
-          'task type-changed id': 'коротко',
-          'task type-changed n': 'коротко',
+          'task type-changed id': 'short',
+          'task type-changed n': 'short',
           'task field-unread x': reason,
           'task field-unread y': reason,
         },
       },
       { snapshot: () => createSnapshot({ reads: [reader(z.object({ id: z.string(), n: z.string() }))] }) },
     );
-    expect(run(byName(checks, 'известные'))).toBe(
-      'Error: писатель: совместимость (compatible): устарели — task field-unread x, task field-unread y; без причины — task type-changed id, task type-changed n',
+    expect(run(byName(checks, 'have a reason'))).toBe(
+      'Error: producer: compatibility (compatible): stale: task field-unread x, task field-unread y; without a reason: task type-changed id, task type-changed n',
     );
   });
 
-  it('«не доказано» — красная своя проверка, нарушения — зелёная', () => {
+  it('"not proven" is its own red check, violations are green', () => {
     writeFileSync(join(root, 'peer.json'), writerSnapshot(z.object({ id: z.string() })));
     const checks = peerChecks(
       {},
       { snapshot: () => createSnapshot({ reads: [reader(z.object({ id: z.string().refine(Boolean) }))] }) },
     );
-    expect(run(byName(checks, 'нарушений'))).toBe('ok');
-    expect(run(byName(checks, '«не доказано»'))).toContain('не доказано 1:\n  task not-proven id — ');
+    expect(run(byName(checks, 'violations'))).toBe('ok');
+    expect(run(byName(checks, '"not proven"'))).toContain('1 not proven:\n  task not-proven id — ');
   });
 
-  it('известное расхождение допускает нарушение; устаревшее и без причины — красные', () => {
+  it('a known divergence allows a violation; stale and without a reason are red', () => {
     writeFileSync(join(root, 'peer.json'), writerSnapshot(z.object({ id: z.number() })));
-    const reason = 'читатель переходит на число в следующем релизе, до тех пор допущено';
+    const reason = 'the reader moves to a number in the next release, allowed until then';
     const covered = peerChecks({ known: { 'task type-changed id': reason } });
-    expect([run(byName(covered, 'нарушений')), run(byName(covered, 'известные'))]).toEqual(['ok', 'ok']);
+    expect([run(byName(covered, 'violations')), run(byName(covered, 'have a reason'))]).toEqual(['ok', 'ok']);
     const stale = peerChecks({ known: { 'task type-changed id': reason, 'task field-unread x': reason } });
-    expect(run(byName(stale, 'известные'))).toBe(
-      'Error: писатель: совместимость (compatible): устарели — task field-unread x; без причины — нет',
+    expect(run(byName(stale, 'have a reason'))).toBe(
+      'Error: producer: compatibility (compatible): stale: task field-unread x; without a reason: none',
     );
-    const short = peerChecks({ known: { 'task type-changed id': 'коротко' } });
-    expect(run(byName(short, 'известные'))).toBe(
-      'Error: писатель: совместимость (compatible): устарели — нет; без причины — task type-changed id',
+    const short = peerChecks({ known: { 'task type-changed id': 'short' } });
+    expect(run(byName(short, 'have a reason'))).toBe(
+      'Error: producer: compatibility (compatible): stale: none; without a reason: task type-changed id',
     );
-    const longEnough = peerChecks({ known: { 'task type-changed id': 'коротко' } }, { minReasonLength: 3 });
-    expect(run(byName(longEnough, 'известные'))).toBe('ok');
+    const longEnough = peerChecks({ known: { 'task type-changed id': 'short' } }, { minReasonLength: 3 });
+    expect(run(byName(longEnough, 'have a reason'))).toBe('ok');
   });
 
-  it('runtime: образец писателя разбирается настоящей схемой читателя (с версией в payload)', () => {
+  it('runtime: a writer example is parsed by the real reader schema (with the version in the payload)', () => {
     writeFileSync(
       join(root, 'peer.json'),
       writerSnapshot(z.object({ id: z.string() }), [{ id: 'forbidden' }, { id: 'ok' }]),
     );
-    const refined = reader(z.object({ id: z.string().refine((value) => value !== 'forbidden', 'запрещён') }));
+    const refined = reader(
+      z.object({ id: z.string().refine((value) => value !== 'forbidden', 'forbidden') }),
+    );
     const checks = peerChecks(
-      { known: { 'task not-proven id': 'refine проверяется образцами в этой же проверке' } },
+      { known: { 'task not-proven id': 'refine is checked by the examples in this same check' } },
       {
         snapshot: () => createSnapshot({ reads: [refined] }),
         runtime: [refined],
       },
     );
-    const outcome = run(byName(checks, 'нарушений'));
+    const outcome = run(byName(checks, 'violations'));
     expect(outcome).toContain(
-      'task example-rejected examples[0] — писатель пишет → здесь читает: схема читателя отвергла образец #1: ',
+      'task example-rejected examples[0] — writer producer → reader here: the reader schema rejected example #1: ',
     );
     expect(outcome).not.toContain('examples[1]');
   });
 
-  it('runtime: своя сторона только пишет — образцы другой стороны не разбираются', () => {
+  it('runtime: our side only writes: the other side examples are not parsed', () => {
     writeFileSync(
       join(root, 'peer.json'),
       serializeSnapshot(
@@ -329,7 +333,7 @@ describe('gateChecks: другая сторона', () => {
         }),
       ),
     );
-    const strict = reader(z.object({ id: z.string().refine(() => false, 'всё запрещено') }));
+    const strict = reader(z.object({ id: z.string().refine(() => false, 'everything is forbidden') }));
     const writerSide = defineContract({
       name: 'task',
       version: '1.0.0',
@@ -339,11 +343,11 @@ describe('gateChecks: другая сторона', () => {
       {},
       { snapshot: () => createSnapshot({ writes: [writerSide] }), runtime: [strict] },
     );
-    expect(run(byName(checks, 'нарушений'))).toBe('ok');
+    expect(run(byName(checks, 'violations'))).toBe('ok');
   });
 
-  it('runtime: поле версии null — образец едет без версии', () => {
-    // Строгая схема: лишний ключ (поле версии под именем «null») отвергается.
+  it('runtime: version field null: the example travels without a version', () => {
+    // A strict schema: an extra key (the version field named "null") is rejected.
     const plain = defineContract({
       name: 'task',
       version: '1.0.0',
@@ -367,40 +371,40 @@ describe('gateChecks: другая сторона', () => {
       ),
     );
     const checks = peerChecks({}, { snapshot: () => createSnapshot({ reads: [plain] }), runtime: [plain] });
-    expect(run(byName(checks, 'нарушений'))).toBe('ok');
+    expect(run(byName(checks, 'violations'))).toBe('ok');
   });
 
-  it('runtime: контракта нет у одной из сторон — образцы не разбираются, а не TypeError', () => {
+  it('runtime: a contract missing on one of the sides: the examples are not parsed, rather than a TypeError', () => {
     const named = (name: string, examples: unknown[] = []) =>
       defineContract({ name, version: '1.0.0', schema: z.object({ id: z.string() }), examples });
     const rejectAll = defineContract({
       name: 'other',
       version: '1.0.0',
-      schema: z.object({ id: z.string().refine(() => false, 'всё запрещено') }),
+      schema: z.object({ id: z.string().refine(() => false, 'everything is forbidden') }),
     });
-    // Есть у другой стороны, нет у своей: нарушение сверки «нет контракта» — и только оно.
+    // Present on the other side, absent on ours: the "no contract" comparison violation, and only it.
     writeFileSync(
       join(root, 'peer.json'),
       serializeSnapshot(createSnapshot({ writes: [named('task'), named('other', [{ id: 'x' }])] })),
     );
     const theirsOnly = peerChecks({}, { runtime: [rejectAll] });
-    expect(run(byName(theirsOnly, 'нарушений'))).toBe(
-      'Error: писатель: совместимость (compatible): нарушений 1:\n  other contract-missing (корень) — контракт есть писатель, нет здесь',
+    expect(run(byName(theirsOnly, 'violations'))).toBe(
+      'Error: producer: compatibility (compatible): 1 violation(s):\n  other contract-missing (root) — the contract exists producer, not here',
     );
-    // Есть у своей, нет у другой: нарушение сверки «нет контракта», без разбора образцов.
+    // Present on ours, absent on the other side: the "no contract" comparison violation, without parsing examples.
     writeFileSync(join(root, 'peer.json'), serializeSnapshot(createSnapshot({ writes: [named('task')] })));
     const oursOnly = peerChecks(
       {},
       { snapshot: () => createSnapshot({ reads: [reader(), rejectAll] }), runtime: [rejectAll] },
     );
-    const outcome = run(byName(oursOnly, 'нарушений'));
+    const outcome = run(byName(oursOnly, 'violations'));
     expect(outcome).toMatch(
-      /^Error: писатель: совместимость \(compatible\): нарушений 1:\n {2}other contract-missing /,
+      /^Error: producer: compatibility \(compatible\): 1 violation\(s\):\n {2}other contract-missing /,
     );
     expect(outcome).not.toContain('example-rejected');
   });
 
-  it('runtime: другая сторона только читает — её образцы не разбираются', () => {
+  it('runtime: the other side only reads: its examples are not parsed', () => {
     writeFileSync(
       join(root, 'peer.json'),
       serializeSnapshot(
@@ -416,18 +420,18 @@ describe('gateChecks: другая сторона', () => {
         }),
       ),
     );
-    const strict = reader(z.object({ id: z.string().refine(() => false, 'всё запрещено') }));
+    const strict = reader(z.object({ id: z.string().refine(() => false, 'everything is forbidden') }));
     const checks = peerChecks(
-      { known: { 'task not-proven id': 'refine проверяется образцами в этой же проверке' } },
+      { known: { 'task not-proven id': 'refine is checked by the examples in this same check' } },
       { snapshot: () => createSnapshot({ reads: [strict] }), runtime: [strict] },
     );
-    // Сверка видит пару читателей (roles-mismatch), но образцы читателя не разбираются.
-    expect(run(byName(checks, 'нарушений'))).toBe(
-      'Error: писатель: совместимость (compatible): нарушений 1:\n  task roles-mismatch (корень) — роль здесь «reader», писатель «reader»: никто не пишет то, что читает другая сторона',
+    // The comparison sees a pair of readers (roles-mismatch), but the reader examples are not parsed.
+    expect(run(byName(checks, 'violations'))).toBe(
+      'Error: producer: compatibility (compatible): 1 violation(s):\n  task roles-mismatch (root) — role here "reader", producer "reader": nobody writes what the other side reads',
     );
   });
 
-  it('runtime: образец не объект (снимок другой стороны правлен руками) — отвергнут как есть, версия не подклеивается', () => {
+  it('runtime: the example is not an object (the other side snapshot was edited by hand): rejected as is, the version is not attached', () => {
     const document = JSON.parse(writerSnapshot(z.object({}))) as {
       contracts: { task: { examples: unknown[] } };
     };
@@ -437,7 +441,7 @@ describe('gateChecks: другая сторона', () => {
     const outcome = run(
       byName(
         peerChecks({}, { snapshot: () => createSnapshot({ reads: [loose] }), runtime: [loose] }),
-        'нарушений',
+        'violations',
       ),
     );
     expect(outcome).toContain('task example-rejected examples[0] — ');
@@ -445,11 +449,11 @@ describe('gateChecks: другая сторона', () => {
     expect(outcome).not.toContain('examples[2]');
   });
 
-  it('runtime: only ограничивает и разбор образцов', () => {
+  it('runtime: only also limits example parsing', () => {
     const rejectAll = defineContract({
       name: 'other',
       version: '1.0.0',
-      schema: z.object({ id: z.string().refine(() => false, 'всё запрещено') }),
+      schema: z.object({ id: z.string().refine(() => false, 'everything is forbidden') }),
     });
     writeFileSync(
       join(root, 'peer.json'),
@@ -468,32 +472,34 @@ describe('gateChecks: другая сторона', () => {
       ),
     );
     const base = { snapshot: () => createSnapshot({ reads: [reader(), rejectAll] }), runtime: [rejectAll] };
-    const known = { 'other not-proven id': 'refine проверяется образцами в этой же проверке' };
-    expect(run(byName(peerChecks({ only: [' task '], known }, base), 'нарушений'))).toBe('ok');
-    // Двойники: без only и с only, где имя дано с пробелами, тот же образец отвергнут.
-    expect(run(byName(peerChecks({ known }, base), 'нарушений'))).toContain(
+    const known = { 'other not-proven id': 'refine is checked by the examples in this same check' };
+    expect(run(byName(peerChecks({ only: [' task '], known }, base), 'violations'))).toBe('ok');
+    // Twins: without only and with only where the name is given with spaces, the same example is rejected.
+    expect(run(byName(peerChecks({ known }, base), 'violations'))).toContain(
       'other example-rejected examples[0]',
     );
-    expect(run(byName(peerChecks({ only: [' task ', ' other '], known }, base), 'нарушений'))).toContain(
+    expect(run(byName(peerChecks({ only: [' task ', ' other '], known }, base), 'violations'))).toContain(
       'other example-rejected examples[0]',
     );
   });
 
-  it('only передаётся в сверку', () => {
+  it('only is passed to the comparison', () => {
     writeFileSync(join(root, 'peer.json'), writerSnapshot(z.object({ id: z.string() })));
-    expect(run(byName(peerChecks({ only: ['nope'] }), 'нарушений'))).toContain(
-      'в выборке контракты, которых нет',
+    expect(run(byName(peerChecks({ only: ['nope'] }), 'violations'))).toContain(
+      'the selection has contracts that exist neither',
     );
   });
 });
 
-describe('gateChecks: изменение своей стороны', () => {
-  it('прежний снимок не добыт — красная; удалённый контракт — нарушение изменения', () => {
+describe('gateChecks: a change of our side', () => {
+  it('previous snapshot not obtained is red; a removed contract is a change violation', () => {
     mkdirSync(join(root, 'old'), { recursive: true });
     const missing = gateChecks(
       options({ previous: { source: { kind: 'file', path: 'old/none.json' } } }),
     ).checks;
-    expect(run(byName(missing, 'прежний снимок добыт'))).toMatch(/^PeerSnapshotUnavailableError: /);
+    expect(run(byName(missing, 'the previous snapshot is obtained'))).toMatch(
+      /^PeerSnapshotUnavailableError: /,
+    );
     writeFileSync(
       join(root, 'old', 'snap.json'),
       serializeSnapshot(
@@ -505,8 +511,8 @@ describe('gateChecks: изменение своей стороны', () => {
     const checks = gateChecks(
       options({ previous: { source: { kind: 'file', path: 'old/snap.json' } } }),
     ).checks;
-    expect(run(byName(checks, 'прежний снимок добыт'))).toBe('ok');
-    expect(run(byName(checks, 'нарушений'))).toContain('gone contract-missing (корень)');
+    expect(run(byName(checks, 'the previous snapshot is obtained'))).toBe('ok');
+    expect(run(byName(checks, 'violations'))).toContain('gone contract-missing (root)');
     expect(readFileSync(join(root, 'old', 'snap.json'), 'utf8')).toContain('"gone"');
   });
 });

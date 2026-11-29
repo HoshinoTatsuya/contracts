@@ -1,105 +1,105 @@
 import { assertShape } from './assert-shape';
 
 /**
- * «Золотая» таблица разбора формы из чужого снимка: допустимые узлы, которые
- * проверка не должна отвергнуть (литералы, integer, ключи словаря всех видов,
- * кортеж без rest), и недопустимые — с точным текстом, где назван узел и ключ.
- * Ожидания записаны с собранного пакета и прочитаны глазами.
+ * A "golden" table of parsing a shape from a foreign snapshot: allowed nodes that
+ * the check must not reject (literals, integer, record keys of all kinds,
+ * a tuple without rest), and forbidden ones, with the exact text naming the node and the key.
+ * The expectations were written from the built package and read by eye.
  */
 const S = { kind: 'string' };
 const CASES: ReadonlyArray<readonly [string, unknown, string]> = [
   [
-    'null как форма поля',
+    'null as a field shape',
     { kind: 'object', unknownKeys: 'strip', fields: { a: { optional: false, shape: null } } },
-    'SnapshotFormatError: peer: не снимок контрактов: a: форма — не объект',
+    'SnapshotFormatError: peer: not a contracts snapshot: a: the shape is not an object',
   ],
   [
-    'вид — имя свойства прототипа',
+    'kind is a prototype property name',
     { kind: 'toString' },
-    'SnapshotFormatError: peer: не снимок контрактов: (корень): неизвестный вид формы "toString"',
+    'SnapshotFormatError: peer: not a contracts snapshot: (root): unknown shape kind "toString"',
   ],
   [
-    'вид — массив со строкой',
+    'kind is an array with a string',
     { kind: ['string'] },
-    'SnapshotFormatError: peer: не снимок контрактов: (корень): неизвестный вид формы ["string"]',
+    'SnapshotFormatError: peer: not a contracts snapshot: (root): unknown shape kind ["string"]',
   ],
   [
-    'несколько незнакомых ключей узла',
+    'several unfamiliar node keys',
     { kind: 'boolean', x: 1, y: 2 },
-    'SnapshotFormatError: peer: не снимок контрактов: (корень): незнакомые ключи узла «boolean»: x, y',
+    'SnapshotFormatError: peer: not a contracts snapshot: (root): unfamiliar keys of node "boolean": x, y',
   ],
   [
-    'exclusiveMinimum не число',
+    'exclusiveMinimum is not a number',
     { kind: 'number', exclusiveMinimum: 'x' },
-    'SnapshotFormatError: peer: не снимок контрактов: (корень): exclusiveMinimum — не число',
+    'SnapshotFormatError: peer: not a contracts snapshot: (root): exclusiveMinimum is not a number',
   ],
   [
-    'maximum не число',
+    'maximum is not a number',
     { kind: 'number', maximum: 'x' },
-    'SnapshotFormatError: peer: не снимок контрактов: (корень): maximum — не число',
+    'SnapshotFormatError: peer: not a contracts snapshot: (root): maximum is not a number',
   ],
   [
-    'exclusiveMaximum не число',
+    'exclusiveMaximum is not a number',
     { kind: 'number', exclusiveMaximum: 'x' },
-    'SnapshotFormatError: peer: не снимок контрактов: (корень): exclusiveMaximum — не число',
+    'SnapshotFormatError: peer: not a contracts snapshot: (root): exclusiveMaximum is not a number',
   ],
-  ['integer true — допустим', { kind: 'number', integer: true, minimum: 0, exclusiveMaximum: 10 }, 'ok'],
+  ['integer true is allowed', { kind: 'number', integer: true, minimum: 0, exclusiveMaximum: 10 }, 'ok'],
   [
-    'integer не true',
+    'integer is not true',
     { kind: 'number', integer: false },
-    'SnapshotFormatError: peer: не снимок контрактов: (корень): integer — не true',
+    'SnapshotFormatError: peer: not a contracts snapshot: (root): integer is not true',
   ],
   [
-    'maxItems не число',
+    'maxItems is not a number',
     { kind: 'array', element: S, maxItems: 'x' },
-    'SnapshotFormatError: peer: не снимок контрактов: (корень): maxItems — не число',
+    'SnapshotFormatError: peer: not a contracts snapshot: (root): maxItems is not a number',
   ],
   [
-    'patterns со значением не строкой',
+    'patterns with a non-string value',
     { kind: 'string', patterns: ['/a/', 1] },
-    'SnapshotFormatError: peer: не снимок контрактов: (корень): patterns — не список строк',
+    'SnapshotFormatError: peer: not a contracts snapshot: (root): patterns is not a list of strings',
   ],
   [
-    'enum со значением не строкой',
+    'enum with a non-string value',
     { kind: 'enum', values: ['a', 1] },
-    'SnapshotFormatError: peer: не снимок контрактов: (корень): enum без списка строк',
+    'SnapshotFormatError: peer: not a contracts snapshot: (root): enum without a list of strings',
   ],
-  ['литерал-число', { kind: 'literal', value: 1 }, 'ok'],
-  ['литерал-булево', { kind: 'literal', value: true }, 'ok'],
+  ['number literal', { kind: 'literal', value: 1 }, 'ok'],
+  ['boolean literal', { kind: 'literal', value: true }, 'ok'],
   [
-    'литерал-строка',
+    'string literal',
     { kind: 'literal', value: 'x' },
-    'SnapshotFormatError: peer: не снимок контрактов: (корень): литерал не число и не булево',
+    'SnapshotFormatError: peer: not a contracts snapshot: (root): a literal that is neither a number nor a boolean',
   ],
   [
     'fields: null',
     { kind: 'object', fields: null, unknownKeys: 'strip' },
-    'SnapshotFormatError: peer: не снимок контрактов: (корень): объект без fields',
+    'SnapshotFormatError: peer: not a contracts snapshot: (root): an object without fields',
   ],
   [
-    'поле с несколькими незнакомыми ключами',
+    'a field with several unfamiliar keys',
     { kind: 'object', unknownKeys: 'strip', fields: { a: { optional: true, shape: S, x: 1, y: 2 } } },
-    'SnapshotFormatError: peer: не снимок контрактов: (корень): поле a: незнакомые ключи x, y',
+    'SnapshotFormatError: peer: not a contracts snapshot: (root): field a: unfamiliar keys x, y',
   ],
-  ['ключ словаря enum', { kind: 'record', key: { kind: 'enum', values: ['a'] }, value: S }, 'ok'],
-  ['ключ словаря template', { kind: 'record', key: { kind: 'template', pattern: '^a' }, value: S }, 'ok'],
-  ['ключ словаря number', { kind: 'record', key: { kind: 'number' }, value: S }, 'ok'],
-  ['ключ словаря union', { kind: 'record', key: { kind: 'union', options: [S] }, value: S }, 'ok'],
-  ['ключ словаря opaque', { kind: 'record', key: { kind: 'opaque', reason: 'r', upper: S }, value: S }, 'ok'],
+  ['record key enum', { kind: 'record', key: { kind: 'enum', values: ['a'] }, value: S }, 'ok'],
+  ['record key template', { kind: 'record', key: { kind: 'template', pattern: '^a' }, value: S }, 'ok'],
+  ['record key number', { kind: 'record', key: { kind: 'number' }, value: S }, 'ok'],
+  ['record key union', { kind: 'record', key: { kind: 'union', options: [S] }, value: S }, 'ok'],
+  ['record key opaque', { kind: 'record', key: { kind: 'opaque', reason: 'r', upper: S }, value: S }, 'ok'],
   [
-    'ключ словаря boolean',
+    'record key boolean',
     { kind: 'record', key: { kind: 'boolean' }, value: S },
-    'SnapshotFormatError: peer: не снимок контрактов: (корень): ключ словаря вида «boolean»: ключ JSON — строка',
+    'SnapshotFormatError: peer: not a contracts snapshot: (root): record key of kind "boolean": a JSON key is a string',
   ],
-  ['кортеж без rest', { kind: 'tuple', items: [S] }, 'ok'],
+  ['tuple without rest', { kind: 'tuple', items: [S] }, 'ok'],
   [
-    'кортеж с rest не формой',
+    'tuple with a rest that is not a shape',
     { kind: 'tuple', items: [S], rest: 1 },
-    'SnapshotFormatError: peer: не снимок контрактов: [...]: форма — не объект',
+    'SnapshotFormatError: peer: not a contracts snapshot: [...]: the shape is not an object',
   ],
 ];
 
-describe('assertShape: точные итоги', () => {
+describe('assertShape: exact outcomes', () => {
   it.each(CASES)('%s', (_name, shape, expected) => {
     let result: string;
     try {

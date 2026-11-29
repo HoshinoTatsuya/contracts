@@ -26,11 +26,11 @@ import { survivesJson } from './survives-json';
 import { validateStandard } from './validate-standard';
 
 /**
- * Контракт на рантайме: запись с версией в payload, терпимое чтение с отказом
- * на чужом мажоре и снимок формы для сверки со второй стороной.
+ * A contract at runtime: writing with a version in the payload, tolerant reading with a rejection
+ * on a foreign major, and a shape snapshot for comparison with the other side.
  *
- * Форма и значения на проводе снимаются при объявлении: схема, которую нельзя
- * снять однозначно, — отказ сразу, а не в гейте через неделю.
+ * The shape and the wire values are taken at declaration: a schema that cannot be
+ * taken unambiguously is a rejection right away, not in the gate a week later.
  */
 export class Contract<Output, Input, Wire> {
   public readonly name: string;
@@ -48,14 +48,14 @@ export class Contract<Output, Input, Wire> {
   public constructor(definition: ContractDefinition<ZodLike, Wire>) {
     const name = definition.name;
     if (typeof name !== 'string' || name.trim() === '') {
-      throw new ContractDefinitionError('контракт', '', 'имя контракта пустое');
+      throw new ContractDefinitionError('contract', '', 'the contract name is empty');
     }
     const parsed = parseVersion(definition.version);
     if (parsed === null) {
       throw new ContractDefinitionError(
         name,
         '',
-        `версия не разобрана: ${JSON.stringify(definition.version)} (ожидалось MAJOR.MINOR[.PATCH])`,
+        `version is not parsed: ${JSON.stringify(definition.version)} (expected MAJOR.MINOR[.PATCH])`,
       );
     }
     if (definition.legacyVersion !== undefined) {
@@ -64,7 +64,7 @@ export class Contract<Output, Input, Wire> {
         throw new ContractDefinitionError(
           name,
           '',
-          `legacyVersion ${JSON.stringify(definition.legacyVersion)} — не версия того же мажора, что ${definition.version}`,
+          `legacyVersion ${JSON.stringify(definition.legacyVersion)} is not a version of the same major as ${definition.version}`,
         );
       }
     }
@@ -78,12 +78,16 @@ export class Contract<Output, Input, Wire> {
       definition.versionField === undefined ? CONTRACT_FORMAT.VERSION_FIELD : definition.versionField;
     this.shape = canonicalShape(shapeFromZod(definition.schema, name));
     if (this.versionField !== null) {
-      // `refine` объекта и подобное — непрозрачный узел; поле версии кладётся в его объект.
+      // An object `refine` and the like is an opaque node; the version field goes into its object.
       const bare = (shape: Shape): Shape => (shape.kind === 'opaque' ? shape.upper : shape);
       const root = bare(this.shape);
       const objects = (root.kind === 'union' ? root.options : [root]).map(bare);
       if (objects.some((shape) => shape.kind !== 'object')) {
-        throw new ContractDefinitionError(name, '', 'поле версии едет в payload, а корень схемы — не объект');
+        throw new ContractDefinitionError(
+          name,
+          '',
+          'the version field travels in the payload, but the schema root is not an object',
+        );
       }
       if (
         objects.some(
@@ -93,19 +97,23 @@ export class Contract<Output, Input, Wire> {
             Object.hasOwn(shape.fields, this.versionField),
         )
       ) {
-        throw new ContractDefinitionError(name, this.versionField, 'схема сама объявляет поле версии');
+        throw new ContractDefinitionError(
+          name,
+          this.versionField,
+          'the schema itself declares the version field',
+        );
       }
     }
     this.wire = definition.wire as Wire;
     this.wireValues = wireFromValues(definition.wire, name);
     const examples = definition.examples ?? [];
     examples.forEach((example, index) => {
-      // Образец обязан пережить JSON без потерь И быть тем, что write() выпустил бы на провод.
+      // An example must survive JSON without losses AND be what write() would put on the wire.
       if (!survivesJson(example)) {
         throw new ContractDefinitionError(
           name,
           `examples[${index}]`,
-          'образец не переживает JSON без потерь',
+          'the example does not survive JSON without losses',
         );
       }
       const issues = this.wireOf(example).issues;
@@ -113,7 +121,7 @@ export class Contract<Output, Input, Wire> {
         throw new ContractDefinitionError(
           name,
           `examples[${index}]`,
-          `образец не проходит схему: ${issues.map((issue) => `${issue.path || '(корень)'} — ${issue.message}`).join('; ')}`,
+          `the example does not pass the schema: ${issues.map((issue) => `${issue.path || '(root)'}: ${issue.message}`).join('; ')}`,
         );
       }
     });
@@ -121,15 +129,15 @@ export class Contract<Output, Input, Wire> {
   }
 
   /**
-   * Payload для провода: проверенный схемой ВХОД (не выход `transform`, без
-   * подставленных `default`) в том виде, в каком он уйдёт по JSON (копия
-   * после `JSON.stringify`/`JSON.parse`: экземпляр класса — его собственные
-   * поля, `toJSON` — его результат), плюс поле версии — ровно то, что
-   * описывает снимок. Копия обязана пройти ту же схему. Писатель не вправе
-   * класть поле, которого форма контракта не объявляет (кроме
-   * `unknownFields: 'keep'`, что снимок помечает `extraFields: 'kept'`): именно
-   * так копии и расходятся — кладут то, чего никто не объявил. Не удалось
-   * доказать, что лишнего нет, — тоже отказ.
+   * The payload for the wire: the INPUT checked by the schema (not the output of `transform`, without
+   * substituted `default`s) in the form in which it goes over JSON (a copy
+   * after `JSON.stringify`/`JSON.parse`: a class instance gives its own
+   * fields, `toJSON` gives its result), plus the version field: exactly what
+   * the snapshot describes. The copy must pass the same schema. The writer may not
+   * put a field that the contract shape does not declare (except
+   * `unknownFields: 'keep'`, which the snapshot marks with `extraFields: 'kept'`): that is exactly
+   * how the copies drift apart, by putting what nobody declared. If it could not be
+   * proven that there is nothing extra, that is a rejection too.
    */
   public write(data: Input): Input & Record<string, unknown> {
     const { wire, issues, cause } = this.wireOf(data);
@@ -144,10 +152,10 @@ export class Contract<Output, Input, Wire> {
   }
 
   /**
-   * Терпимое чтение: неизвестные поля не роняют разбор (выбрасываются или
-   * сохраняются по `unknownFields`, о них сообщает наблюдатель), отсутствие
-   * обязательного и неверный тип — `ContractPayloadError` с путями, чужой
-   * мажор — `ContractVersionError`.
+   * Tolerant reading: unknown fields do not break parsing (they are dropped or
+   * kept by `unknownFields`, the observer reports them), a missing
+   * required field and a wrong type are a `ContractPayloadError` with paths, a foreign
+   * major is a `ContractVersionError`.
    */
   public read(payload: unknown): ReadResult<Output> {
     let version = this.version;
@@ -155,7 +163,7 @@ export class Contract<Output, Input, Wire> {
     if (this.versionField !== null) {
       if (!isPlainObject(payload)) {
         throw new ContractPayloadError(this.name, [
-          { path: '', message: `ожидался объект, пришло ${payload === null ? 'null' : typeof payload}` },
+          { path: '', message: `expected an object, got ${payload === null ? 'null' : typeof payload}` },
         ]);
       }
       const { [this.versionField]: received, ...rest } = payload;
@@ -196,7 +204,7 @@ export class Contract<Output, Input, Wire> {
       );
     }
     const value = parsed.value;
-    // Неизвестное — то, чего не объявляет форма; где форма о полях не говорит, — сверка с выходом разбора.
+    // Unknown is what the shape does not declare; where the shape says nothing about fields, comparison with the parse output.
     const shaped = fieldsOutsideShape(body, this.shape, { collapse: true });
     const found =
       shaped.undetermined.length === 0
@@ -220,7 +228,7 @@ export class Contract<Output, Input, Wire> {
     return { data, version, unknownFields, omittedUnknownFields };
   }
 
-  /** Запись контракта для снимка стороны с данной ролью. */
+  /** The contract record for the snapshot of a side with the given role. */
   public snapshot(role: ContractRole): ContractSnapshot {
     return {
       role,
@@ -235,8 +243,8 @@ export class Contract<Output, Input, Wire> {
   }
 
   /**
-   * Что уйдёт на провод: проверенный вход → JSON-копия → та же схема → поля
-   * вне формы. Каждый отказ — отклонение с путём; исключение схемы — в `cause`.
+   * What goes on the wire: the checked input → a JSON copy → the same schema → fields
+   * outside the shape. Every rejection is an issue with a path; a schema exception goes to `cause`.
    */
   private wireOf(data: unknown): {
     readonly wire: unknown;
@@ -258,7 +266,7 @@ export class Contract<Output, Input, Wire> {
     } catch (error) {
       return {
         wire: undefined,
-        issues: [{ path: '', message: `payload не переносится JSON: ${describeThrown(error)}` }],
+        issues: [{ path: '', message: `the payload is not carried by JSON: ${describeThrown(error)}` }],
         cause: { error },
       };
     }
@@ -268,7 +276,7 @@ export class Contract<Output, Input, Wire> {
         wire: undefined,
         issues: onWire.issues.map((issue) => ({
           path: issue.path,
-          message: `после JSON (то, что уйдёт на провод) схема отвергает: ${issue.message}`,
+          message: `after JSON (what goes on the wire) the schema rejects: ${issue.message}`,
         })),
         ...(onWire.cause === undefined ? {} : { cause: onWire.cause }),
       };
@@ -276,7 +284,7 @@ export class Contract<Output, Input, Wire> {
     if (this.definition.unknownFields === 'keep') {
       return { wire, issues: [] };
     }
-    const outsideMessage = 'поле вне контракта: писатель не вправе его класть';
+    const outsideMessage = 'a field outside the contract: the writer may not put it';
     const { outside, undetermined } = fieldsOutsideShape(wire, this.shape);
     if (outside.length > 0) {
       return { wire: undefined, issues: outside.map((path) => ({ path, message: outsideMessage })) };
@@ -284,7 +292,7 @@ export class Contract<Output, Input, Wire> {
     if (undetermined.length === 0) {
       return { wire, issues: [] };
     }
-    // Форма о полях не говорит (preprocess, coerce, transform без формы входа) — сверка с выходом разбора.
+    // The shape says nothing about fields (preprocess, coerce, transform without an input shape): comparison with the parse output.
     const unaligned: string[] = [];
     const lost = findUnknownFields(wire, onWire.value, { unaligned: (path) => unaligned.push(path) });
     const issues: PayloadIssue[] = [
@@ -292,17 +300,17 @@ export class Contract<Output, Input, Wire> {
       ...unaligned.map((path) => ({
         path,
         message:
-          "не доказано, что здесь нет полей вне контракта: форма (preprocess, coerce, transform) о полях не говорит, а выход разбора со входом не сопоставляется; поля вне формы законны — unknownFields: 'keep'",
+          "it is not proven that there are no fields outside the contract here: the shape (preprocess, coerce, transform) says nothing about fields, and the parse output cannot be matched with the input; fields outside the shape are legitimate with unknownFields: 'keep'",
       })),
     ];
     return issues.length > 0 ? { wire: undefined, issues } : { wire, issues: [] };
   }
 
   /**
-   * Синхронный разбор схемой. Исключение схемы на этом значении — отклонение
-   * (`ContractPayloadError` с исключением в `cause`), асинхронная схема —
-   * `ContractDefinitionError`; отклонённый Promise разбора никогда не
-   * остаётся без обработчика (иначе процесс падал, хотя ошибку поймали).
+   * A synchronous parse by the schema. A schema exception on this value is an issue
+   * (`ContractPayloadError` with the exception in `cause`), an asynchronous schema is
+   * a `ContractDefinitionError`; a rejected parse Promise never
+   * stays without a handler (otherwise the process crashed even though the error was caught).
    */
   private validate(value: unknown): {
     readonly value: unknown;
@@ -315,12 +323,12 @@ export class Contract<Output, Input, Wire> {
         throw new ContractDefinitionError(
           this.name,
           '',
-          'асинхронная схема (async refine/transform): разбор контракта синхронный',
+          'an asynchronous schema (async refine/transform): contract parsing is synchronous',
         );
       case 'threw':
         return {
           value: undefined,
-          issues: [{ path: '', message: `схема бросила исключение: ${describeThrown(outcome.error)}` }],
+          issues: [{ path: '', message: `the schema threw an exception: ${describeThrown(outcome.error)}` }],
           cause: { error: outcome.error },
         };
       case 'issues':

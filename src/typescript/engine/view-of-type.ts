@@ -3,11 +3,11 @@ import type { TypeView } from '../../types/type-view.type';
 import type { TYPE_SCRIPT_API } from './type-script-api.constant';
 
 /**
- * Вид типа по флагам — общий для всех адаптеров, чтобы порядок проверок не
- * разошёлся между компиляторами: ошибка компилятора раньше `any`, литерал
- * раньше примитива (`true` несёт и `Boolean`-подобные флаги), `boolean` раньше
- * объединения (это объединение `true | false`). Числа флагов — из
- * установленного компилятора, доступ к значениям — через адаптер.
+ * The type kind by flags, shared by all adapters so that the order of checks does not
+ * diverge between compilers: a compiler error before `any`, a literal
+ * before a primitive (`true` also carries `Boolean`-like flags), `boolean` before
+ * a union (it is the union `true | false`). The flag numbers come from
+ * the installed compiler, access to the values goes through the adapter.
  */
 export function viewOfType<T>(
   type: T,

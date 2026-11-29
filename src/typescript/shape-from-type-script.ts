@@ -16,34 +16,34 @@ import { findDeclaration } from './find-declaration';
 import { withProgram } from './with-program';
 
 /**
- * Форма на проводе по интерфейсу или псевдониму типа TypeScript — через
- * КОМПИЛЯТОР, а не по тексту: псевдонимы, `extends`, пересечения, импорты,
- * `Pick`/`Omit`, enum и `as const`-словари раскрываются в то, что реально
- * едет, поэтому `'http' | 'https'` и `Proto` (псевдоним того же) — одна форма,
- * а перенос строки расхождения не даёт.
+ * The wire shape from a TypeScript interface or type alias, through the
+ * COMPILER, not by text: aliases, `extends`, intersections, imports,
+ * `Pick`/`Omit`, enums and `as const` dictionaries are expanded into what actually
+ * travels, so `'http' | 'https'` and `Proto` (an alias of the same) are one shape,
+ * and a line break gives no divergence.
  *
- * Строковые литералы и строковые enum — набор строк на проводе (`enum`),
- * необязательность — `?`, `| undefined`, а также `unknown`/`any` (значение
- * `undefined` по JSON пропадает вместе с полем), индексная сигнатура —
- * открытый объект (`keep`), без свойств — словарь. Неизвестные поля интерфейс
- * не отвергает: `unknownKeys` — `strip` (что писатель на типе может их
- * положить, снимок помечает `extraFields: 'unchecked'`). `object` — объект или
- * массив с чем угодно; `{}` и `Object` (подходит и примитив) — `opaque`.
+ * String literals and string enums are a set of wire strings (`enum`),
+ * optionality is `?`, `| undefined`, and also `unknown`/`any` (an `undefined`
+ * value disappears over JSON together with the field), an index signature is
+ * an open object (`keep`), without properties it is a record. An interface does not reject
+ * unknown fields: `unknownKeys` is `strip` (that a writer on the type may
+ * put them, the snapshot marks with `extraFields: 'unchecked'`). `object` is an object or
+ * an array with anything; `{}` and `Object` (a primitive fits too) are `opaque`.
  *
- * Функция, символ, параметр типа, аксессор (`get`/`set`: геттер класса
- * `JSON.stringify` не несёт), рекурсивный тип и вложенность глубже
- * `CONTRACT_FORMAT.MAX_SHAPE_DEPTH` (бесконечно раскрывающийся генерик) —
- * отказ с путём.
+ * A function, a symbol, a type parameter, an accessor (`get`/`set`: `JSON.stringify`
+ * does not carry a class getter), a recursive type and nesting deeper than
+ * `CONTRACT_FORMAT.MAX_SHAPE_DEPTH` (an endlessly expanding generic) are
+ * a rejection with a path.
  *
- * Компилятор — установленный `typescript` 5.9/6.x или 7.x (форма одна и та же,
- * разбор идёт через адаптер); без `program` своя программа собирается и
- * освобождается внутри вызова.
+ * The compiler is the installed `typescript` 5.9/6.x or 7.x (the shape is the same,
+ * parsing goes through an adapter); without `program` its own program is built and
+ * released within the call.
  */
 export function shapeFromTypeScript(input: {
   readonly file: string;
   readonly type: string;
   readonly tsconfig?: string;
-  /** Пакет компилятора вместо `typescript` (см. `createProgram`). */
+  /** A compiler package instead of `typescript` (see `createProgram`). */
   readonly compiler?: string;
   readonly program?: TypeScriptProgram;
 }): Shape {
@@ -52,7 +52,7 @@ export function shapeFromTypeScript(input: {
     const { checker } = program;
     const source = program.sourceFile(resolve(input.file));
     if (source === undefined) {
-      throw new ContractDefinitionError(input.type, input.file, 'файл не найден программой TypeScript');
+      throw new ContractDefinitionError(input.type, input.file, 'file not found by the TypeScript program');
     }
     const declaration = findDeclaration(source, resolve(input.file), input.type, 'type', syntax, checker);
     const anchor: ts.Node = declaration.name ?? declaration;
@@ -70,11 +70,11 @@ export function shapeFromTypeScript(input: {
         if (kind === 'string') {
           pattern += '[\\s\\S]{0,}';
         } else if (kind === 'number') {
-          // Как проверяет TypeScript: непустая строка, у которой `+s` конечно (` 1`, `1e5`, `.5`, `0x1F`, пробелы).
+          // As TypeScript checks: a non-empty string whose `+s` is finite (` 1`, `1e5`, `.5`, `0x1F`, spaces).
           pattern +=
             '(?:\\s*(?:[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?|0[xX][0-9a-fA-F]+|0[oO][0-7]+|0[bB][01]+)\\s*|\\s+)';
         } else {
-          fail(path, `часть шаблонного типа ${checker.typeToString(part)} не разобрана`);
+          fail(path, `part of the template type ${checker.typeToString(part)} is not parsed`);
         }
         pattern += escapeRegex(texts[index + 1] ?? '');
       });
@@ -87,7 +87,7 @@ export function shapeFromTypeScript(input: {
       if (symbolName === 'Date') {
         return { kind: 'date' };
       }
-      // Глобальный `Object` (подходит и примитив): его свойства — методы прототипа, а не поля на проводе.
+      // The global `Object` (a primitive fits too): its properties are prototype methods, not wire fields.
       if (
         symbolName === 'Object' &&
         typeSymbol !== undefined &&
@@ -95,7 +95,7 @@ export function shapeFromTypeScript(input: {
       ) {
         return {
           kind: 'opaque',
-          reason: 'Object — любое значение, кроме null и undefined',
+          reason: 'Object: any value except null and undefined',
           upper: { kind: 'unknown' },
         };
       }
@@ -120,7 +120,7 @@ export function shapeFromTypeScript(input: {
           if (kind === 'variable') {
             rest = shape;
           } else if (rest !== undefined) {
-            // Член ПОСЛЕ хвоста (`[string, ...number[], boolean]`): кортеж формы так не выражает.
+            // A member AFTER the rest (`[string, ...number[], boolean]`): the shape cannot express such a tuple.
             afterRest = true;
             required += kind === 'optional' ? 0 : 1;
           } else if (kind === 'optional') {
@@ -133,7 +133,7 @@ export function shapeFromTypeScript(input: {
         if (afterRest) {
           return {
             kind: 'opaque',
-            reason: 'кортеж с членами после хвоста: позиции членов не фиксированы',
+            reason: 'a tuple with members after the rest: member positions are not fixed',
             upper: {
               kind: 'array',
               element: { kind: 'union', options: every },
@@ -145,19 +145,19 @@ export function shapeFromTypeScript(input: {
       }
       const properties = checker.properties(type);
       if (checker.isCallable(type)) {
-        return fail(path, 'функция в контракте: на проводе её нет');
+        return fail(path, 'a function in a contract: it does not exist on the wire');
       }
       const indexes = checker.indexInfos(type);
       if (properties.length === 0 && indexes.length === 0 && symbolName === '__type') {
         return {
           kind: 'opaque',
-          reason: '{} — любое значение, кроме null и undefined',
+          reason: '{}: any value except null and undefined',
           upper: { kind: 'unknown' },
         };
       }
       const fields: Record<string, FieldShape> = {};
       for (const property of properties) {
-        // Ключ-символ (`[Symbol.iterator]`, `__@iterator@37`) и приватное поле класса JSON не несёт.
+        // A symbol key (`[Symbol.iterator]`, `__@iterator@37`) and a private class field are not carried by JSON.
         const escaped = checker.escapedName(property);
         if (escaped.startsWith('__@') || escaped.startsWith('__#')) {
           continue;
@@ -165,12 +165,12 @@ export function shapeFromTypeScript(input: {
         const name = checker.symbolName(property);
         const fieldPath = path === '' ? name : `${path}.${name}`;
         if (checker.symbolIs(property, 'method')) {
-          fail(fieldPath, 'метод в контракте: на проводе его нет');
+          fail(fieldPath, 'a method in a contract: it does not exist on the wire');
         }
         if (checker.symbolIs(property, 'accessor')) {
           fail(
             fieldPath,
-            'аксессор (get/set): едет ли он по JSON, решает реализация — геттер класса JSON.stringify не несёт',
+            'an accessor (get/set): whether it travels over JSON is up to the implementation; JSON.stringify does not carry a class getter',
           );
         }
         const propertyType = checker.typeOfSymbolAt(property, anchor);
@@ -183,20 +183,20 @@ export function shapeFromTypeScript(input: {
         });
       }
       if (indexes.length > 1) {
-        return fail(path, 'несколько индексных сигнатур');
+        return fail(path, 'several index signatures');
       }
       const [index] = indexes;
       if (index === undefined) {
         return { kind: 'object', fields, unknownKeys: 'strip' };
       }
-      // Свойство со значением undefined JSON выбрасывает: на проводе значения словаря без undefined.
+      // JSON drops a property with the value undefined: on the wire record values are without undefined.
       const value = withoutUndefined(visit(index.value, `${path}{*}`)).shape;
       if (properties.length === 0) {
         const keyIsNumber = checker.view(index.key).kind === 'number';
         return {
           kind: 'record',
           key: keyIsNumber
-            ? // Ключ — String(число): `1`, `-1.5`, `1e+21`, `NaN`, `Infinity`.
+            ? // The key is String(number): `1`, `-1.5`, `1e+21`, `NaN`, `Infinity`.
               {
                 kind: 'string',
                 patterns: [patternLiteral('^(?:-?\\d+(?:\\.\\d+)?(?:e[+-]\\d+)?|NaN|-?Infinity)$', '')],
@@ -211,9 +211,12 @@ export function shapeFromTypeScript(input: {
     const visitAt = (type: EngineType, path: string): Shape => {
       const view = checker.view(type);
       switch (view.kind) {
-        // Не найденный модуль или имя компилятор подставляет как any («error»): это не «что угодно», а неизвестная форма.
+        // A module or name not found is substituted by the compiler as any ("error"): that is not "anything" but an unknown shape.
         case 'error':
-          return fail(path, `тип не разрешён компилятором (не найден модуль или имя): форма неизвестна`);
+          return fail(
+            path,
+            `the type is not resolved by the compiler (module or name not found): the shape is unknown`,
+          );
         case 'any':
         case 'unknown':
           return { kind: 'unknown' };
@@ -239,7 +242,7 @@ export function shapeFromTypeScript(input: {
         case 'template':
           return template(view.texts, view.parts, path);
         case 'non-primitive':
-          // `object`: объект или массив, внутри — что угодно.
+          // `object`: an object or an array, anything inside.
           return {
             kind: 'union',
             options: [
@@ -248,26 +251,29 @@ export function shapeFromTypeScript(input: {
             ],
           };
         case 'unshaped':
-          return fail(path, `тип ${checker.typeToString(type)} не имеет формы на проводе`);
+          return fail(path, `type ${checker.typeToString(type)} has no wire shape`);
         case 'union':
           return { kind: 'union', options: view.members.map((member) => visit(member, path)) };
         default:
           break;
       }
       if (stack.includes(type)) {
-        return fail(path, `рекурсивный тип ${checker.typeToString(type)}: снимок рекурсии не поддерживается`);
+        return fail(
+          path,
+          `recursive type ${checker.typeToString(type)}: a snapshot of recursion is not supported`,
+        );
       }
       stack.push(type);
       try {
         if (view.kind === 'intersection') {
           const primitive = view.members.find((member) => checker.isPrimitiveLike(member));
-          // Брендированный примитив (`string & { __brand: 'Id' }`) на проводе — сам примитив.
+          // A branded primitive (`string & { __brand: 'Id' }`) is the primitive itself on the wire.
           return primitive === undefined ? objectShape(type, path) : visit(primitive, path);
         }
         if (view.kind === 'object') {
           return objectShape(type, path);
         }
-        return fail(path, `тип ${checker.typeToString(type)} не разобран`);
+        return fail(path, `type ${checker.typeToString(type)} is not parsed`);
       } finally {
         stack.pop();
       }
@@ -277,7 +283,7 @@ export function shapeFromTypeScript(input: {
       if (depth >= CONTRACT_FORMAT.MAX_SHAPE_DEPTH) {
         return fail(
           path,
-          `тип глубже ${CONTRACT_FORMAT.MAX_SHAPE_DEPTH} уровней (бесконечно раскрывающийся генерик?)`,
+          `type deeper than ${CONTRACT_FORMAT.MAX_SHAPE_DEPTH} levels (an endlessly expanding generic?)`,
         );
       }
       depth += 1;

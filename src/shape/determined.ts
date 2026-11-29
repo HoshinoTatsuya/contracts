@@ -1,10 +1,10 @@
 import type { Shape } from '../types/shape.type';
 
 /**
- * Поведение формы описано целиком: в ней нет непрозрачного узла без
- * `semantics` (функции пользователя, своей `overwrite`, `refine`…). Только
- * такие узлы можно считать одинаковыми по записи: `default` вокруг `transform`
- * одинаков по записи у двух копий, а функции внутри — нет.
+ * The shape behaviour is fully described: it has no opaque node without
+ * `semantics` (user functions, a custom `overwrite`, `refine`…). Only
+ * such nodes can be considered identical by their record: a `default` around a `transform`
+ * is identical by record in two copies, but the functions inside are not.
  */
 export function determined(shape: Shape): boolean {
   switch (shape.kind) {

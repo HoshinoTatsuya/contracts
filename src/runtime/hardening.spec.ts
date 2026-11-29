@@ -5,11 +5,11 @@ import { ContractPayloadError } from '../errors/contract-payload.error';
 import { defineContract } from './define-contract';
 
 /**
- * Рантайм на враждебном и необычном входе: `__proto__` в payload, глубина,
- * которую JSON.parse переживает, а рекурсия — нет, и число путей неизвестных
- * полей, уходящих в метку метрики.
+ * The runtime on hostile and unusual input: `__proto__` in a payload, a depth
+ * that JSON.parse survives and recursion does not, and the number of unknown field paths
+ * going into a metric label.
  */
-describe('чтение: прототип, глубина, кардинальность', () => {
+describe('reading: prototype, depth, cardinality', () => {
   const keep = defineContract({
     name: 'k',
     version: '1.0.0',
@@ -21,7 +21,7 @@ describe('чтение: прототип, глубина, кардинально
     unknownFields: 'keep',
   });
 
-  it('keep: `__proto__` из payload — собственное поле, а не прототип результата', () => {
+  it('keep: `__proto__` from the payload is an own field, not the prototype of the result', () => {
     const evil = JSON.parse('{"contractVersion":"1.0.0","user":"u","__proto__":{"isAdmin":true}}') as unknown;
     const { data } = keep.read(evil);
     const record = data as Record<string, unknown>;
@@ -33,7 +33,7 @@ describe('чтение: прототип, глубина, кардинально
     }).toEqual({ isAdmin: undefined, prototypeIsObject: true, ownProto: true, globalPolluted: undefined });
   });
 
-  it('keep: `__proto__` во вложенном объекте — тоже собственное поле', () => {
+  it('keep: `__proto__` in a nested object is an own field too', () => {
     const evil = JSON.parse(
       '{"contractVersion":"1.0.0","user":"u","meta":{"__proto__":{"role":"admin"}}}',
     ) as unknown;
@@ -48,21 +48,24 @@ describe('чтение: прототип, глубина, кардинально
   it.each([
     ['strip', 'strip'],
     ['keep', 'keep'],
-  ] as const)('глубокий payload под z.unknown (%s): разбор без RangeError', (_label, unknownFields) => {
-    const contract = defineContract({
-      name: 'd',
-      version: '1.0.0',
-      schema: z.object({ blob: z.unknown() }),
-      unknownFields,
-    });
-    const depth = 20_000;
-    const text = `{"contractVersion":"1.0.0","blob":${'['.repeat(depth)}${']'.repeat(depth)}}`;
-    const nested = `{"contractVersion":"1.0.0","blob":${'{"a":'.repeat(depth)}1${'}'.repeat(depth)}}`;
-    expect(() => contract.read(JSON.parse(text))).not.toThrow();
-    expect(() => contract.read(JSON.parse(nested))).not.toThrow();
-  });
+  ] as const)(
+    'a deep payload under z.unknown (%s): parsing without a RangeError',
+    (_label, unknownFields) => {
+      const contract = defineContract({
+        name: 'd',
+        version: '1.0.0',
+        schema: z.object({ blob: z.unknown() }),
+        unknownFields,
+      });
+      const depth = 20_000;
+      const text = `{"contractVersion":"1.0.0","blob":${'['.repeat(depth)}${']'.repeat(depth)}}`;
+      const nested = `{"contractVersion":"1.0.0","blob":${'{"a":'.repeat(depth)}1${'}'.repeat(depth)}}`;
+      expect(() => contract.read(JSON.parse(text))).not.toThrow();
+      expect(() => contract.read(JSON.parse(nested))).not.toThrow();
+    },
+  );
 
-  it('глубокий payload под открытым объектом: отказ контракта, а не RangeError', () => {
+  it('a deep payload under an open object: a contract rejection, not a RangeError', () => {
     const contract = defineContract({
       name: 'd',
       version: '1.0.0',
@@ -80,7 +83,7 @@ describe('чтение: прототип, глубина, кардинально
     expect(error === undefined || error instanceof ContractPayloadError).toBe(true);
   });
 
-  it('значение, пропущенное схемой тем же объектом, не обходится (счётчик обращений к ключам)', () => {
+  it('a value passed by the schema as the same object is not walked (a key access counter)', () => {
     let enumerations = 0;
     const counted = <T extends object>(target: T): T =>
       new Proxy(target, {
@@ -96,7 +99,7 @@ describe('чтение: прототип, глубина, кардинально
     expect(enumerations).toBe(0);
   });
 
-  it('неизвестные поля: индексы свёрнуты, повторы убраны, число путей ограничено', () => {
+  it('unknown fields: indexes collapsed, repeats removed, the number of paths limited', () => {
     const events: Array<{ paths: readonly string[]; omitted: number | undefined }> = [];
     const contract = defineContract({
       name: 'b',
@@ -123,8 +126,8 @@ describe('чтение: прототип, глубина, кардинально
   });
 });
 
-describe('запись', () => {
-  it('на провод уходит проверенный ВХОД (не выход transform/default) плюс версия', () => {
+describe('writing', () => {
+  it('the checked INPUT goes on the wire (not the output of transform/default) plus the version', () => {
     const contract = defineContract({
       name: 't',
       version: '1.0.0',
@@ -133,7 +136,7 @@ describe('запись', () => {
     expect(contract.write({ s: '  ABC ' })).toEqual({ s: '  ABC ', contractVersion: '1.0.0' });
   });
 
-  it('`__proto__` во входе writer не превращает в прототип payload', () => {
+  it('`__proto__` in the input does not become the payload prototype in write', () => {
     const contract = defineContract({
       name: 'w',
       version: '1.0.0',

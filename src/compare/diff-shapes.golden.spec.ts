@@ -2,21 +2,21 @@ import type { Shape } from '../types/shape.type';
 import { diffShapes } from './diff-shapes';
 
 /**
- * «Золотая» таблица: точный итог (код, путь, ТЕКСТ) на каждый случай. Ожидания записаны
- * генератором с собранного пакета и прочитаны глазами; изменение поведения или текста находки
- * обязано менять эту таблицу осознанно.
+ * A "golden" table: the exact outcome (code, path, TEXT) for every case. The expectations were written
+ * by a generator from the built package and read by eye; a change of behaviour or of a finding text
+ * must change this table deliberately.
  */
 
 const CASES: ReadonlyArray<readonly [string, Shape, Shape, readonly string[]]> = [
   [
-    'одинаковые',
+    'identical',
     { kind: 'object', fields: { a: { optional: false, shape: { kind: 'string' } } }, unknownKeys: 'strip' },
     { kind: 'object', fields: { a: { optional: false, shape: { kind: 'string' } } }, unknownKeys: 'strip' },
     [],
   ],
-  ['вид', { kind: 'string' }, { kind: 'number' }, ['mirror-difference  — корень: A строка, B число']],
+  ['kind', { kind: 'string' }, { kind: 'number' }, ['mirror-difference  — root: A string, B number']],
   [
-    'поля и обязательность',
+    'fields and optionality',
     {
       kind: 'object',
       fields: {
@@ -34,105 +34,105 @@ const CASES: ReadonlyArray<readonly [string, Shape, Shape, readonly string[]]> =
       unknownKeys: 'strip',
     },
     [
-      'mirror-difference b — «b»: поле есть A, нет B',
-      'mirror-difference c — «c»: поле есть B, нет A',
-      'mirror-difference a — «a»: A обязательное, B необязательное',
+      'mirror-difference b — "b": the field exists A, not B',
+      'mirror-difference c — "c": the field exists B, not A',
+      'mirror-difference a — "a": A required, B optional',
     ],
   ],
   [
-    'политика лишних полей',
+    'extra field policy',
     { kind: 'object', fields: {}, unknownKeys: 'strip' },
     { kind: 'object', fields: {}, unknownKeys: 'reject' },
-    ['mirror-difference  — корень: неизвестные поля A выбрасывает, B отвергает'],
+    ['mirror-difference  — root: unknown fields: A drops, B rejects'],
   ],
   [
-    'политика keep и rest',
+    'keep policy and rest',
     { kind: 'object', fields: {}, unknownKeys: 'keep', rest: { kind: 'number' } },
     { kind: 'object', fields: {}, unknownKeys: 'keep', rest: { kind: 'string' } },
-    ['mirror-difference {*} — «{*}»: A число, B строка'],
+    ['mirror-difference {*} — "{*}": A number, B string'],
   ],
   [
     'enum',
     { kind: 'enum', values: ['a', 'b'] },
     { kind: 'enum', values: ['b', 'c'] },
     [
-      'mirror-difference  — корень: строки на проводе только A: «a»',
-      'mirror-difference  — корень: строки на проводе только B: «c»',
+      'mirror-difference  — root: wire strings only A: "a"',
+      'mirror-difference  — root: wire strings only B: "c"',
     ],
   ],
   [
-    'массив',
+    'array',
     { kind: 'array', element: { kind: 'number' }, minItems: 1 },
     { kind: 'array', element: { kind: 'string' }, maxItems: 3 },
     [
-      'mirror-difference  — корень: границы длины A [1, ∞], B [0, 3]',
-      'mirror-difference [] — «[]»: A число, B строка',
+      'mirror-difference  — root: length bounds A [1, ∞], B [0, 3]',
+      'mirror-difference [] — "[]": A number, B string',
     ],
   ],
   [
-    'словарь',
+    'record',
     { kind: 'record', key: { kind: 'string' }, value: { kind: 'number' } },
     { kind: 'record', key: { kind: 'string', minLength: 1 }, value: { kind: 'string' } },
     [
-      'mirror-difference {key} — «{key}»: ограничения A {}, B {"minLength":1}',
-      'mirror-difference {*} — «{*}»: A число, B строка',
+      'mirror-difference {key} — "{key}": constraints A {}, B {"minLength":1}',
+      'mirror-difference {*} — "{*}": A number, B string',
     ],
   ],
   [
-    'кортеж: длина и хвост',
+    'tuple: length and rest',
     { kind: 'tuple', items: [{ kind: 'number' }, { kind: 'string' }], rest: { kind: 'boolean' } },
     { kind: 'tuple', items: [{ kind: 'number' }] },
     [
-      'mirror-difference  — корень: кортеж A из 2, B из 1',
-      'mirror-difference  — корень: хвост кортежа A, нет B',
+      'mirror-difference  — root: tuple A of 2, B of 1',
+      'mirror-difference  — root: tuple rest exists A, not B',
     ],
   ],
   [
-    'кортеж: хвост с другой стороны',
+    'tuple: the rest on the other side',
     { kind: 'tuple', items: [{ kind: 'number' }] },
     { kind: 'tuple', items: [{ kind: 'number' }], rest: { kind: 'boolean' } },
-    ['mirror-difference  — корень: хвост кортежа B, нет A'],
+    ['mirror-difference  — root: tuple rest exists B, not A'],
   ],
   [
-    'кортеж: хвосты различаются',
+    'tuple: the rests differ',
     { kind: 'tuple', items: [{ kind: 'number' }], rest: { kind: 'boolean' } },
     { kind: 'tuple', items: [{ kind: 'number' }], rest: { kind: 'string' } },
-    ['mirror-difference [...] — «[...]»: A булево, B строка'],
+    ['mirror-difference [...] — "[...]": A boolean, B string'],
   ],
   [
-    'объединение: один вариант того же вида',
+    'union: one variant of the same kind',
     { kind: 'union', options: [{ kind: 'string' }, { kind: 'number', minimum: 1 }] },
     { kind: 'union', options: [{ kind: 'string' }, { kind: 'number' }] },
-    ['mirror-difference  — корень: ограничения A {"minimum":1}, B {}'],
+    ['mirror-difference  — root: constraints A {"minimum":1}, B {}'],
   ],
   [
-    'объединение: варианты разного вида',
+    'union: variants of different kinds',
     { kind: 'union', options: [{ kind: 'string' }, { kind: 'number' }] },
     { kind: 'union', options: [{ kind: 'string' }, { kind: 'boolean' }] },
     [
-      'mirror-difference  — корень: вариант число есть A, нет B',
-      'mirror-difference  — корень: вариант булево есть B, нет A',
+      'mirror-difference  — root: variant number exists A, not B',
+      'mirror-difference  — root: variant boolean exists B, not A',
     ],
   ],
   [
-    'объединение: два варианта',
+    'union: two variants',
     { kind: 'union', options: [{ kind: 'string' }, { kind: 'number' }, { kind: 'boolean' }] },
     { kind: 'union', options: [{ kind: 'string' }, { kind: 'null' }, { kind: 'literal', value: 1 }] },
     [
-      'mirror-difference  — корень: вариант булево есть A, нет B',
-      'mirror-difference  — корень: вариант число есть A, нет B',
-      'mirror-difference  — корень: вариант литерал 1 есть B, нет A',
-      'mirror-difference  — корень: вариант null есть B, нет A',
+      'mirror-difference  — root: variant boolean exists A, not B',
+      'mirror-difference  — root: variant number exists A, not B',
+      'mirror-difference  — root: variant literal 1 exists B, not A',
+      'mirror-difference  — root: variant null exists B, not A',
     ],
   ],
   [
-    'ограничения числа',
+    'number constraints',
     { kind: 'number', minimum: 1 },
     { kind: 'number', minimum: 2 },
-    ['mirror-difference  — корень: ограничения A {"minimum":1}, B {"minimum":2}'],
+    ['mirror-difference  — root: constraints A {"minimum":1}, B {"minimum":2}'],
   ],
   [
-    'непрозрачный: граница и lower (текст причины не сравнивается)',
+    'opaque: the bound and lower (the reason text is not compared)',
     {
       kind: 'opaque',
       reason: 'transform',
@@ -141,14 +141,14 @@ const CASES: ReadonlyArray<readonly [string, Shape, Shape, readonly string[]]> =
     },
     { kind: 'opaque', reason: 'refine', upper: { kind: 'number' } },
     [
-      'mirror-difference  — корень: A строка, B число',
-      'mirror-difference  — корень: принято наверняка A строка «a», B ничего',
-      'not-proven  — корень: строка (transform) — совпадение копий не доказывает, что семантика вне формы одна и та же',
-      'not-proven  — корень: число (refine) — совпадение копий не доказывает, что семантика вне формы одна и та же',
+      'mirror-difference  — root: A string, B number',
+      'mirror-difference  — root: surely accepted A string "a", B nothing',
+      'not-proven  — root: string (transform): a match of the copies does not prove that the semantics outside the shape is the same',
+      'not-proven  — root: number (refine): a match of the copies does not prove that the semantics outside the shape is the same',
     ],
   ],
   [
-    'непрозрачный: поведение описано (semantics) — сравнивается оно',
+    'opaque: the behaviour is described (semantics), so it is compared',
     { kind: 'opaque', reason: 'default', exact: true, semantics: 'default "low"', upper: { kind: 'string' } },
     {
       kind: 'opaque',
@@ -157,18 +157,18 @@ const CASES: ReadonlyArray<readonly [string, Shape, Shape, readonly string[]]> =
       semantics: 'default "high"',
       upper: { kind: 'string' },
     },
-    ['mirror-difference  — корень: поведение A «default "low"», B «default "high"»'],
+    ['mirror-difference  — root: behaviour A "default "low"", B "default "high""'],
   ],
   [
-    'непрозрачный против того же',
+    'opaque against the same',
     { kind: 'opaque', reason: 'transform', upper: { kind: 'string' } },
     { kind: 'opaque', reason: 'transform', upper: { kind: 'string' } },
     [
-      'not-proven  — корень: строка (transform) — совпадение копий не доказывает, что семантика вне формы одна и та же',
+      'not-proven  — root: string (transform): a match of the copies does not prove that the semantics outside the shape is the same',
     ],
   ],
   [
-    'непрозрачный внутри объекта, массива, словаря, кортежа и rest',
+    'opaque inside an object, an array, a record, a tuple and rest',
     {
       kind: 'object',
       fields: {
@@ -224,15 +224,15 @@ const CASES: ReadonlyArray<readonly [string, Shape, Shape, readonly string[]]> =
       rest: { kind: 'opaque', reason: 'z', upper: { kind: 'string' } },
     },
     [
-      'not-proven a[] — «a[]»: строка (refine) — совпадение копий не доказывает, что семантика вне формы одна и та же',
-      'not-proven r{*} — «r{*}»: число (refine) — совпадение копий не доказывает, что семантика вне формы одна и та же',
-      'not-proven t[0] — «t[0]»: строка (x) — совпадение копий не доказывает, что семантика вне формы одна и та же',
-      'not-proven t[...] — «t[...]»: строка (y) — совпадение копий не доказывает, что семантика вне формы одна и та же',
-      'not-proven {*} — «{*}»: строка (z) — совпадение копий не доказывает, что семантика вне формы одна и та же',
+      'not-proven a[] — "a[]": string (refine): a match of the copies does not prove that the semantics outside the shape is the same',
+      'not-proven r{*} — "r{*}": number (refine): a match of the copies does not prove that the semantics outside the shape is the same',
+      'not-proven t[0] — "t[0]": string (x): a match of the copies does not prove that the semantics outside the shape is the same',
+      'not-proven t[...] — "t[...]": string (y): a match of the copies does not prove that the semantics outside the shape is the same',
+      'not-proven {*} — "{*}": string (z): a match of the copies does not prove that the semantics outside the shape is the same',
     ],
   ],
   [
-    'Date, bigint, undefined в массиве и кортеже',
+    'Date, bigint, undefined in an array and a tuple',
     {
       kind: 'object',
       fields: {
@@ -280,22 +280,22 @@ const CASES: ReadonlyArray<readonly [string, Shape, Shape, readonly string[]]> =
       unknownKeys: 'strip',
     },
     [
-      'json-lossy a[] — «a[]»: undefined в массиве по JSON едет как null',
-      'json-lossy b — «b»: bigint не переживает JSON',
-      'json-lossy d — «d»: дата не переживает JSON',
-      'json-lossy t[0] — «t[0]»: undefined в массиве по JSON едет как null',
-      'json-lossy t[...] — «t[...]»: undefined в массиве по JSON едет как null',
+      'json-lossy a[] — "a[]": undefined in an array travels over JSON as null',
+      'json-lossy b — "b": bigint does not survive JSON',
+      'json-lossy d — "d": date does not survive JSON',
+      'json-lossy t[0] — "t[0]": undefined in an array travels over JSON as null',
+      'json-lossy t[...] — "t[...]": undefined in an array travels over JSON as null',
     ],
   ],
   [
-    'undefined вне массива — не потеря',
+    'undefined outside an array is not a loss',
     { kind: 'union', options: [{ kind: 'string' }, { kind: 'undefined' }] },
     { kind: 'union', options: [{ kind: 'string' }, { kind: 'undefined' }] },
     [],
   ],
 ];
 
-describe('diffShapes: точные находки', () => {
+describe('diffShapes: exact findings', () => {
   it.each(CASES)('%s', (_name, a, b, expected) => {
     expect(
       diffShapes(a, b, { contract: 'c', labels: ['A', 'B'] }).map(
@@ -304,9 +304,9 @@ describe('diffShapes: точные находки', () => {
     ).toEqual(expected);
   });
 
-  it('подписи сторон по умолчанию — «здесь» и «там»', () => {
+  it('the default side labels are "here" and "there"', () => {
     expect(diffShapes({ kind: 'string' }, { kind: 'number' }, { contract: 'c' })[0]?.message).toBe(
-      'корень: здесь строка, там число',
+      'root: here string, there number',
     );
   });
 });

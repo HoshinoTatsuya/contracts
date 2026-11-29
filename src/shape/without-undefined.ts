@@ -2,9 +2,9 @@ import type { Shape } from '../types/shape.type';
 import { canonicalShape } from './canonical-shape';
 
 /**
- * Форма без `undefined` — для поля объекта, где отсутствие выражается флагом
- * `optional`, а не вариантом: по JSON поле со значением `undefined` пропадает.
- * У непрозрачного узла `undefined` снимается с обеих границ.
+ * A shape without `undefined`, for an object field where absence is expressed by the
+ * `optional` flag, not by a variant: over JSON a field with the value `undefined` disappears.
+ * For an opaque node `undefined` is removed from both bounds.
  */
 export function withoutUndefined(shape: Shape): { readonly shape: Shape; readonly hadUndefined: boolean } {
   const canonical = canonicalShape(shape);

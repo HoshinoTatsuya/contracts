@@ -10,8 +10,8 @@ import { serializeSnapshot } from '../snapshot/serialize-snapshot';
 import { runCli } from './run-cli';
 
 /**
- * Каждая команда CLI на каждом своём исходе: код выхода и строка, по которой
- * джоба CI объясняет его человеку. Неверные аргументы — код 2, а не «зелёный».
+ * Every CLI command at each of its outcomes: the exit code and the line by which
+ * the CI job explains it to a human. Invalid arguments give code 2, not "green".
  */
 const root = mkdtempSync(join(tmpdir(), 'contracts-cli-commands-'));
 afterAll(() => {
@@ -53,94 +53,88 @@ beforeAll(() => {
   write('known-list.json', '[]');
   write(
     'known-stale.json',
-    JSON.stringify({ 'task type-changed id': 'читатель переходит на число в следующем релизе' }),
+    JSON.stringify({ 'task type-changed id': 'the reader moves to a number in the next release' }),
   );
-  write('known-short.json', JSON.stringify({ 'task type-changed id': 'коротко' }));
+  write('known-short.json', JSON.stringify({ 'task type-changed id': 'short' }));
 });
 
-describe('CLI: аргументы', () => {
+describe('CLI: arguments', () => {
   it.each([
-    [['snapshot', '--from', 'mod.cjs'], 'нужны --from и --out'],
-    [['snapshot', '--out', 'x.json'], 'нужны --from и --out'],
-    [
-      ['snapshot', '--from', 'mod.cjs', '--out', 'x.json', '--formatter', 'gofmt'],
-      'неизвестный форматтер gofmt',
-    ],
-    [['verify', '--from', 'mod.cjs'], 'нужны --from и --snapshot'],
-    [['verify', '--snapshot', 'w.json'], 'нужны --from и --snapshot'],
-    [['check', '--mine', 'w.json'], 'нужны --mine и --peer'],
-    [['check', '--peer', 'w.json'], 'нужны --mine и --peer'],
-    [['check', '--mine', 'w.json', '--peer', 'r-ok.json', '--mode', 'loose'], 'неизвестный режим loose'],
-    [['check', '--mine', 'empty.json', '--peer', 'r-ok.json'], 'в своём снимке нет ни одного контракта'],
+    [['snapshot', '--from', 'mod.cjs'], '--from and --out are required'],
+    [['snapshot', '--out', 'x.json'], '--from and --out are required'],
+    [['snapshot', '--from', 'mod.cjs', '--out', 'x.json', '--formatter', 'gofmt'], 'unknown formatter gofmt'],
+    [['verify', '--from', 'mod.cjs'], '--from and --snapshot are required'],
+    [['verify', '--snapshot', 'w.json'], '--from and --snapshot are required'],
+    [['check', '--mine', 'w.json'], '--mine and --peer are required'],
+    [['check', '--peer', 'w.json'], '--mine and --peer are required'],
+    [['check', '--mine', 'w.json', '--peer', 'r-ok.json', '--mode', 'loose'], 'unknown mode loose'],
+    [['check', '--mine', 'empty.json', '--peer', 'r-ok.json'], 'our own snapshot has no contracts'],
     [
       ['check', '--mine', 'w.json', '--peer', 'r-ok.json', '--known', 'nope.json'],
-      'нет файла известных расхождений',
+      'no known divergences file',
     ],
-    [['check', '--mine', 'w.json', '--peer', 'r-ok.json', '--known', 'known-list.json'], 'не словарь'],
-    [['evolve', '--previous', 'w.json'], 'нужны --previous и --next'],
-    [['evolve', '--next', 'w.json'], 'нужны --previous и --next'],
     [
-      ['record-deployed', '--ref', 'a'.repeat(40), '--snapshot-path', 's', '--out', 'o'],
-      'нужны --peer, --ref',
+      ['check', '--mine', 'w.json', '--peer', 'r-ok.json', '--known', 'known-list.json'],
+      'not a "key → reason" dictionary',
     ],
-    [['record-deployed', '--peer', 'p', '--snapshot-path', 's', '--out', 'o'], 'нужны --peer, --ref'],
-    [['record-deployed', '--peer', 'p', '--ref', 'a'.repeat(40), '--out', 'o'], 'нужны --peer, --ref'],
-    [
-      ['record-deployed', '--peer', 'p', '--ref', 'a'.repeat(40), '--snapshot-path', 's'],
-      'нужны --peer, --ref',
-    ],
-    [['snapshot', '--from', 'mod-none.cjs', '--out', 'x.json'], 'не экспортирует snapshot или default'],
-  ] as const)('%j → код 2: %s', (argv, message) => {
+    [['evolve', '--previous', 'w.json'], '--previous and --next are required'],
+    [['evolve', '--next', 'w.json'], '--previous and --next are required'],
+    [['record-deployed', '--ref', 'a'.repeat(40), '--snapshot-path', 's', '--out', 'o'], '--peer, --ref'],
+    [['record-deployed', '--peer', 'p', '--snapshot-path', 's', '--out', 'o'], '--peer, --ref'],
+    [['record-deployed', '--peer', 'p', '--ref', 'a'.repeat(40), '--out', 'o'], '--peer, --ref'],
+    [['record-deployed', '--peer', 'p', '--ref', 'a'.repeat(40), '--snapshot-path', 's'], '--peer, --ref'],
+    [['snapshot', '--from', 'mod-none.cjs', '--out', 'x.json'], 'exports neither snapshot nor default'],
+  ] as const)('%j → code 2: %s', (argv, message) => {
     const outcome = cli(...argv);
     expect([outcome.code, outcome.err]).toEqual([2, expect.stringContaining(message)]);
-    expect(outcome.err.startsWith('НЕ ПРОВЕРЕНО: ')).toBe(true);
+    expect(outcome.err.startsWith('NOT CHECKED: ')).toBe(true);
   });
 
-  it('неизвестная команда — использование и код 2', () => {
+  it('an unknown command gives the usage and code 2', () => {
     const outcome = cli('publish');
-    expect([outcome.code, outcome.err]).toEqual([2, expect.stringContaining('использование: contracts')]);
+    expect([outcome.code, outcome.err]).toEqual([2, expect.stringContaining('usage: contracts')]);
   });
 });
 
-describe('CLI: snapshot и verify', () => {
-  it('snapshot пишет снимок из модуля; verify — актуален', () => {
+describe('CLI: snapshot and verify', () => {
+  it('snapshot writes the snapshot from the module; verify: up to date', () => {
     expect(cli('snapshot', '--from', 'mod.cjs', '--out', 'out.json')).toMatchObject({
       code: 0,
-      out: 'снимок записан: out.json (контрактов 1)\n',
+      out: 'snapshot written: out.json (1 contract(s))\n',
     });
     expect(readFileSync(join(root, 'out.json'), 'utf8')).toBe(writer);
     expect(cli('verify', '--from', 'mod-default.cjs', '--snapshot', 'out.json')).toMatchObject({
       code: 0,
-      out: 'снимок out.json актуален (контрактов 1)\n',
+      out: 'snapshot out.json is up to date (1 contract(s))\n',
     });
   });
 
-  it('verify: нет файла — 1; снимок устарел — 1 с именем контракта; пустой — 1', () => {
+  it('verify: no file gives 1; a stale snapshot gives 1 with the contract name; empty gives 1', () => {
     expect(cli('verify', '--from', 'mod.cjs', '--snapshot', 'missing.json')).toMatchObject({
       code: 1,
-      out: '✗ нет закоммиченного снимка missing.json\n',
+      out: '✗ no committed snapshot missing.json\n',
     });
     expect(cli('verify', '--from', 'mod.cjs', '--snapshot', 'r-ok.json')).toMatchObject({
       code: 1,
-      out: '✗ снимок r-ok.json устарел: task — пересобрать `contracts snapshot`\n',
+      out: '✗ snapshot r-ok.json is stale: task; rebuild it with `contracts snapshot`\n',
     });
     expect(cli('verify', '--from', 'mod-empty.cjs', '--snapshot', 'empty.json')).toMatchObject({
       code: 1,
-      out: 'снимок empty.json актуален (контрактов 0)\n',
+      out: 'snapshot empty.json is up to date (0 contract(s))\n',
     });
     expect(existsSync(join(root, 'missing.json'))).toBe(false);
   });
 });
 
 describe('CLI: check, evolve, record-deployed', () => {
-  it('совместимо — 0 и заголовок', () => {
+  it('compatible gives 0 and the title', () => {
     expect(cli('check', '--mine', 'w.json', '--peer', 'r-ok.json')).toMatchObject({
       code: 0,
-      out: 'сверка с r-ok.json (compatible): совместимо (замечаний 0)\n',
+      out: 'comparison with r-ok.json (compatible): compatible (0 note(s))\n',
     });
   });
 
-  it('--json — вердикт и списки известных расхождений', () => {
+  it('--json: the verdict and the known divergence lists', () => {
     const outcome = cli(
       'check',
       '--mine',
@@ -161,34 +155,34 @@ describe('CLI: check, evolve, record-deployed', () => {
     });
   });
 
-  it('устаревшее и необъяснённое известное расхождение — 1 и строка о каждом', () => {
+  it('a stale and an unexplained known divergence give 1 and a line about each', () => {
     const stale = cli('check', '--mine', 'w.json', '--peer', 'r-ok.json', '--known', 'known-stale.json');
     expect([stale.code, stale.out]).toEqual([
       1,
-      expect.stringContaining('✗ известное расхождение устарело: task type-changed id'),
+      expect.stringContaining('✗ known divergence is stale: task type-changed id'),
     ]);
     const short = cli('check', '--mine', 'w.json', '--peer', 'r-bad.json', '--known', 'known-short.json');
     expect([short.code, short.out]).toEqual([
       1,
-      expect.stringContaining('✗ известное расхождение без причины: task type-changed id'),
+      expect.stringContaining('✗ known divergence without a reason: task type-changed id'),
     ]);
   });
 
-  it('--only с пробелами вокруг имени выбирает контракт', () => {
+  it('--only with spaces around the name selects the contract', () => {
     expect(cli('check', '--mine', 'w.json', '--peer', 'r-bad.json', '--only', ' task ').code).toBe(1);
   });
 
-  it('evolve: заголовок и код; --json', () => {
+  it('evolve: the title and the code; --json', () => {
     expect(cli('evolve', '--previous', 'w.json', '--next', 'w.json')).toMatchObject({
       code: 0,
-      out: 'изменение против w.json: совместимо (замечаний 0)\n',
+      out: 'change against w.json: compatible (0 note(s))\n',
     });
     expect(JSON.parse(cli('evolve', '--previous', 'w.json', '--next', 'w.json', '--json').out)).toMatchObject(
       { ok: true },
     );
   });
 
-  it('record-deployed пишет запись', () => {
+  it('record-deployed writes the record', () => {
     const ref = 'b'.repeat(40);
     expect(
       cli(
@@ -204,7 +198,7 @@ describe('CLI: check, evolve, record-deployed', () => {
       ),
     ).toMatchObject({
       code: 0,
-      out: `записано: reader развёрнут на ${ref}\n`,
+      out: `written: reader is deployed at ${ref}\n`,
     });
     expect(JSON.parse(readFileSync(join(root, 'd', 'rec.json'), 'utf8'))).toMatchObject({
       peer: 'reader',
@@ -213,7 +207,7 @@ describe('CLI: check, evolve, record-deployed', () => {
   });
 });
 
-describe('CLI: края аргументов и отчёта', () => {
+describe('CLI: argument and report edges', () => {
   beforeAll(() => {
     write('known-null.json', 'null');
     write('known-string.json', '"x"');
@@ -226,24 +220,24 @@ describe('CLI: края аргументов и отчёта', () => {
   });
 
   it.each(['known-null.json', 'known-string.json'])(
-    'известные расхождения %s — не словарь, код 2',
+    'known divergences %s are not a dictionary, code 2',
     (file) => {
       const { code, err } = cli('check', '--mine', 'r-ok.json', '--peer', 'w.json', '--known', file);
       expect(code).toBe(2);
-      expect(err).toContain('известные расхождения — не словарь «адрес → причина»');
+      expect(err).toContain('known divergences are not a "key → reason" dictionary');
     },
   );
 
   it.each(['biome', 'prettier'])(
-    'форматтер %s — допустимое имя: отказ уже про поиск форматтера',
+    'formatter %s is a valid name: the rejection is already about finding the formatter',
     (formatter) => {
       const { code, err } = cli('snapshot', '--from', 'mod.cjs', '--out', 'f.json', '--formatter', formatter);
       expect(code).toBe(2);
-      expect(err).toContain(`форматтер ${formatter} не найден в node_modules/.bin`);
+      expect(err).toContain(`formatter ${formatter} is not found in node_modules/.bin`);
     },
   );
 
-  it('verify: порядок имён — по алфавиту, даже если закоммиченный файл записан не по порядку', () => {
+  it('verify: names in alphabetical order, even if the committed file is not written in order', () => {
     const generated = JSON.parse(
       serializeSnapshot(createSnapshot({ writes: [contract(z.object({}), 'alpha')] })),
     ) as {
@@ -256,25 +250,27 @@ describe('CLI: края аргументов и отчёта', () => {
       contracts: Record<string, unknown>;
     };
     write('mod-alpha.cjs', cjsModule(JSON.stringify(generated)));
-    // Только zeta в закоммиченном, только alpha в собранном: объединение без сортировки дало бы «zeta, alpha».
+    // Only zeta in the committed one, only alpha in the built one: a union without sorting would give "zeta, alpha".
     write('committed-zeta.json', JSON.stringify({ format: generated.format, contracts: zeta.contracts }));
     const { code, out } = cli('verify', '--from', 'mod-alpha.cjs', '--snapshot', 'committed-zeta.json');
     expect(code).toBe(1);
     expect(out).toBe(
-      '✗ снимок committed-zeta.json устарел: alpha, zeta — пересобрать `contracts snapshot`\n',
+      '✗ snapshot committed-zeta.json is stale: alpha, zeta; rebuild it with `contracts snapshot`\n',
     );
   });
 
-  it('verify: устаревшие контракты по имени, по порядку', () => {
+  it('verify: stale contracts by name, in order', () => {
     const { code, out } = cli('verify', '--from', 'mod-two.cjs', '--snapshot', 'committed-two.json');
     expect(code).toBe(1);
-    expect(out).toBe('✗ снимок committed-two.json устарел: alpha, zeta — пересобрать `contracts snapshot`\n');
+    expect(out).toBe(
+      '✗ snapshot committed-two.json is stale: alpha, zeta; rebuild it with `contracts snapshot`\n',
+    );
   });
 
-  it('check --mode aligned и evolve --known — допустимые флаги', () => {
+  it('check --mode aligned and evolve --known are valid flags', () => {
     expect(cli('check', '--mine', 'r-ok.json', '--peer', 'w.json', '--mode', 'aligned').code).toBe(0);
     const evolve = cli('evolve', '--previous', 'w.json', '--next', 'w.json', '--known', 'known-stale.json');
     expect(evolve.code).toBe(1);
-    expect(evolve.err).not.toContain('неизвестный флаг');
+    expect(evolve.err).not.toContain('unknown flag');
   });
 });

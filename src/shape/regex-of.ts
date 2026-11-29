@@ -1,7 +1,7 @@
 /**
- * Регулярное выражение из литерала снимка `/источник/флаги` (`patternLiteral`)
- * — ровно с теми флагами, с какими его проверяет схема. Не литерал или
- * неразбираемое выражение — `null`: вызывающий решает, отказ это или нарушение.
+ * A regular expression from a snapshot literal `/source/flags` (`patternLiteral`),
+ * with exactly the flags the schema checks it with. Not a literal or
+ * an unparseable expression gives `null`: the caller decides whether that is a rejection or a violation.
  */
 export function regexOf(literal: string): RegExp | null {
   const match = /^\/([\s\S]*)\/([imsuvy]*)$/.exec(literal);

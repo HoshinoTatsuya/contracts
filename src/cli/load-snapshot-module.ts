@@ -6,10 +6,10 @@ import { serializeSnapshot } from '../snapshot/serialize-snapshot';
 import type { SnapshotDocument } from '../types/snapshot-document.type';
 
 /**
- * Снимок своей стороны из модуля проекта: экспорт `snapshot` или `default` —
- * документ `createSnapshot` или функция без аргументов, его возвращающая.
- * Модуль грузится `require` (собранный JS; `.ts` — средствами Node 24).
- * Документ проходит ту же проверку формата, что снимок другой стороны.
+ * Our side's snapshot from a project module: the `snapshot` or `default` export is
+ * a `createSnapshot` document or a function without arguments returning it.
+ * The module is loaded with `require` (built JS; `.ts` by the means of Node 24).
+ * The document goes through the same format check as the other side's snapshot.
  */
 export function loadSnapshotModule(file: string, cwd: string): SnapshotDocument {
   const path = resolve(cwd, file);
@@ -19,7 +19,7 @@ export function loadSnapshotModule(file: string, cwd: string): SnapshotDocument 
   if (typeof value !== 'object' || value === null) {
     throw new SnapshotFormatError(
       path,
-      'модуль не экспортирует snapshot или default — снимок или функцию, его возвращающую',
+      'the module exports neither snapshot nor default (a snapshot or a function returning it)',
     );
   }
   return parseSnapshot(serializeSnapshot(value as SnapshotDocument), path);

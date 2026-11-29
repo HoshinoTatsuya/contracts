@@ -35,7 +35,7 @@ export interface IJob extends Base {
   port: number;
   hosts: Array<{ name: string; weight?: number }>;
   meta?: { code: number | null };
-  // перенос строки и запись через псевдоним на форму не влияют
+  // a line break and spelling through an alias do not affect the shape
   mode:
     | 'ip'
     | 'domain';
@@ -52,8 +52,8 @@ export interface IWithEnum { source: Source; tuple: [string, number?]; when: Dat
 );
 write('proto.type.ts', `export type Proto = 'http' | 'https';\n`);
 
-describe.each(COMPILERS)('форма по типам TypeScript — %s (%s)', (compiler) => {
-  it('интерфейс совпадает по форме с равнозначной схемой Zod (зеркало зелёное)', () => {
+describe.each(COMPILERS)('shape from TypeScript types: %s (%s)', (compiler) => {
+  it('the interface matches an equivalent Zod schema by shape (the mirror is green)', () => {
     const zod = z.object({
       taskId: z.string(),
       proto: z.enum(['http', 'https']),
@@ -70,7 +70,7 @@ describe.each(COMPILERS)('форма по типам TypeScript — %s (%s)', (c
     ).toEqual([]);
   });
 
-  it('разошедшаяся копия — различие с путём', () => {
+  it('a diverged copy: a difference with a path', () => {
     const zod = z.object({ taskId: z.string(), port: z.string() });
     expect(
       diffShapes(shapeFromTypeScript({ compiler, file: TYPES, type: 'PickedJob' }), shapeFromZod(zod), {
@@ -79,7 +79,7 @@ describe.each(COMPILERS)('форма по типам TypeScript — %s (%s)', (c
     ).toEqual(['port']);
   });
 
-  it('индексная сигнатура — открытый объект, без свойств — словарь', () => {
+  it('an index signature is an open object, without properties it is a record', () => {
     expect(shapeFromTypeScript({ compiler, file: TYPES, type: 'IOpen' })).toEqual({
       kind: 'object',
       unknownKeys: 'keep',
@@ -93,7 +93,7 @@ describe.each(COMPILERS)('форма по типам TypeScript — %s (%s)', (c
     });
   });
 
-  it('enum, кортеж с необязательным, дата, шаблонный тип, брендированная строка', () => {
+  it('enum, a tuple with an optional member, a date, a template type, a branded string', () => {
     const shape = shapeFromTypeScript({ compiler, file: TYPES, type: 'IWithEnum' });
     expect(shape).toEqual({
       kind: 'object',
@@ -115,19 +115,19 @@ describe.each(COMPILERS)('форма по типам TypeScript — %s (%s)', (c
         when: { optional: false, shape: { kind: 'date' } },
       },
     });
-    // Шаблонный тип TypeScript и z.templateLiteral — одна форма.
+    // A TypeScript template type and z.templateLiteral are one shape.
     expect((shape.kind === 'object' && shape.fields.key?.shape) || null).toEqual(
       shapeFromZod(z.templateLiteral(['lock:', z.string()])),
     );
   });
 
-  it('рекурсия, метод, неизвестное имя — отказ', () => {
-    expect(() => shapeFromTypeScript({ compiler, file: TYPES, type: 'ITree' })).toThrow('рекурсивный тип');
+  it('recursion, a method, an unknown name: a rejection', () => {
+    expect(() => shapeFromTypeScript({ compiler, file: TYPES, type: 'ITree' })).toThrow('recursive type');
     expect(() => shapeFromTypeScript({ compiler, file: TYPES, type: 'IWithMethod' })).toThrow(
       ContractDefinitionError,
     );
     expect(() => shapeFromTypeScript({ compiler, file: TYPES, type: 'INope' })).toThrow(
-      'объявление не найдено',
+      'the declaration is not found',
     );
   });
 });
@@ -152,15 +152,15 @@ export const BAD = { computed: Math.max(1, 2) };
 );
 write('prefix.constant.ts', `export const PREFIX = 'scan';\n`);
 
-describe.each(COMPILERS)('значения на проводе по исходнику TypeScript — %s (%s)', (compiler) => {
-  it('константы вычисляются, импорт и enum разрешаются, построитель ключа — шаблон', () => {
+describe.each(COMPILERS)('wire values from a TypeScript source: %s (%s)', (compiler) => {
+  it('constants are evaluated, imports and enums are resolved, a key builder is a template', () => {
     expect(wireFromTypeScript({ compiler, file: CONSTANTS, names: ['QUEUES', 'Route'] })).toEqual({
       'QUEUES.tasks': { type: 'string', value: 'scan:tasks' },
       'QUEUES.results': { type: 'string', value: 'scan:results' },
       'QUEUES.lockMs': { type: 'number', value: 1_205_000 },
       'QUEUES.enabled': { type: 'boolean', value: true },
       'QUEUES.route': { type: 'string', value: 'begin' },
-      // biome-ignore lint/suspicious/noTemplateCurlyInString: подстановка построителя ключа в снимке — буквальный текст
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: a key builder substitution in the snapshot is literal text
       'QUEUES.lockKey': { type: 'template', arity: 2, value: 'scan:lock:${0}:${1}' },
       'QUEUES.nested.list[0]': { type: 'string', value: 'a' },
       'QUEUES.nested.list[1]': { type: 'string', value: 'b' },
@@ -169,7 +169,7 @@ describe.each(COMPILERS)('значения на проводе по исходн
     });
   });
 
-  it('совпадает со снятием тех же значений на рантайме', () => {
+  it('matches taking the same values at runtime', () => {
     const runtime = wireFromValues({
       QUEUES: {
         tasks: 'scan:tasks',
@@ -184,11 +184,11 @@ describe.each(COMPILERS)('значения на проводе по исходн
     expect(wireFromTypeScript({ compiler, file: CONSTANTS, names: ['QUEUES'] })).toEqual(runtime);
   });
 
-  it('неразобранная форма (вызов) — отказ, а не пропуск', () => {
+  it('an unparsed form (a call) is a rejection, not a skip', () => {
     expect(() => wireFromTypeScript({ compiler, file: CONSTANTS, names: ['BAD'] })).toThrow('Math.max');
   });
 
-  it('typeScriptContract собирает запись снимка', () => {
+  it('typeScriptContract builds a snapshot entry', () => {
     const source = typeScriptContract({
       compiler,
       name: 'job',
@@ -220,13 +220,13 @@ describe.each(COMPILERS)('значения на проводе по исходн
   });
 });
 
-describe.each(COMPILERS)('литералы провода в коде — %s (%s)', (compiler) => {
-  it('находит строковый литерал значения, но не комментарий и не путь импорта', () => {
+describe.each(COMPILERS)('wire literals in code: %s (%s)', (compiler) => {
+  it('finds a string literal of a value, but not a comment and not an import path', () => {
     const root = mkdtempSync(join(tmpdir(), 'contracts-literals-'));
     try {
       writeFileSync(
         join(root, 'a.ts'),
-        `import x from 'scan:tasks';\n// 'scan:tasks' в комментарии\nexport const q = 'scan:tasks';\n`,
+        `import x from 'scan:tasks';\n// 'scan:tasks' in a comment\nexport const q = 'scan:tasks';\n`,
       );
       writeFileSync(join(root, 'b.ts'), `export const ok = QUEUES.tasks;\n`);
       expect(findWireLiterals({ compiler, root, values: ['scan:tasks', ''] })).toEqual({

@@ -1,4 +1,4 @@
-// biome-ignore-all lint/suspicious/noTemplateCurlyInString: исходник фикстуры содержит шаблоны TypeScript
+// biome-ignore-all lint/suspicious/noTemplateCurlyInString: the fixture source contains TypeScript templates
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,11 +9,11 @@ import { COMPILERS } from './testing/compilers.fixture';
 import { wireFromTypeScript } from './wire-from-type-script';
 
 /**
- * «Золотая» таблица краёв разбора: на каждую ветку отказа — случай, где она одна
- * отличает отказ от неверного значения; циклы ссылок через каждое ребро рекурсии
- * (без потолка глубины — переполнение стека, а не отказ); потолок глубины — парами
- * «последний допустимый / первый лишний» на каждом входе в рекурсию. Ожидания
- * записаны с собранного пакета и прочитаны глазами.
+ * A "golden" table of parsing edges: for every rejection branch, a case where it alone
+ * distinguishes a rejection from a wrong value; reference cycles through every recursion edge
+ * (without the depth ceiling a stack overflow, not a rejection); the depth ceiling in pairs
+ * "the last allowed / the first extra" at every recursion entry. The expectations
+ * were written from the built package and read by eye.
  */
 const nest = (depth: number, inner: string): string =>
   `${'{ a: '.repeat(depth)}${inner}${' }'.repeat(depth)}`;
@@ -83,82 +83,82 @@ const EDGE = [
 const CASES: ReadonlyArray<readonly [string, unknown]> = [
   ['Kind', { 'Kind.A': { type: 'string', value: 'a' } }],
   ['Num', { 'Num.One': { type: 'number', value: 1 }, 'Num.Two': { type: 'number', value: 2 } }],
-  ['Computed', 'ContractDefinitionError: wire (Computed.A): форма значения не разобрана: A'],
-  ['AMBIENT', 'ContractDefinitionError: wire (AMBIENT): форма значения не разобрана: AMBIENT: string'],
+  ['Computed', 'ContractDefinitionError: wire (Computed.A): the value form is not parsed: A'],
+  ['AMBIENT', 'ContractDefinitionError: wire (AMBIENT): the value form is not parsed: AMBIENT: string'],
   [
     'DECL_FN',
-    'ContractDefinitionError: wire (DECL_FN): форма значения не разобрана: export declare function DECL_FN(a: string): string;',
+    'ContractDefinitionError: wire (DECL_FN): the value form is not parsed: export declare function DECL_FN(a: string): string;',
   ],
   [
     'LET_TOP',
-    'ContractDefinitionError: wire (LET_TOP): объявлено через let/var: значение может быть переприсвоено до отправки — нужен const',
+    'ContractDefinitionError: wire (LET_TOP): declared with let/var: the value may be reassigned before sending; const is required',
   ],
   [
     'DUP',
-    'ContractDefinitionError: wire (DUP.a.b): два значения дают один путь (ключ с точкой рядом с вложенным объектом)',
+    'ContractDefinitionError: wire (DUP.a.b): two values give the same path (a key with a dot next to a nested object)',
   ],
   [
     'LONG',
-    'ContractDefinitionError: wire (LONG.v): форма значения не разобрана: Math.max(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 5',
+    'ContractDefinitionError: wire (LONG.v): the value form is not parsed: Math.max(0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 5',
   ],
   [
     'FREEZE2',
-    'ContractDefinitionError: wire (FREEZE2.v): форма значения не разобрана: Object.freeze({ x: 1 }, { y: 2 })',
+    'ContractDefinitionError: wire (FREEZE2.v): the value form is not parsed: Object.freeze({ x: 1 }, { y: 2 })',
   ],
   [
     'OTHER_CALL',
-    'ContractDefinitionError: wire (OTHER_CALL.v): форма значения не разобрана: JSON.stringify({ x: 1 })',
+    'ContractDefinitionError: wire (OTHER_CALL.v): the value form is not parsed: JSON.stringify({ x: 1 })',
   ],
   [
     'UNDECLARED',
-    'ContractDefinitionError: wire (UNDECLARED.v): форма значения не разобрана: NOPE_UNDECLARED',
+    'ContractDefinitionError: wire (UNDECLARED.v): the value form is not parsed: NOPE_UNDECLARED',
   ],
   ['MERGED', { 'MERGED.v': { type: 'string', value: 'merged' } }],
-  // Имя объявлено и интерфейсом, и константой: значение — только константа.
+  // A name declared both by an interface and by a constant: the value is only the constant.
   ['Merged', { Merged: { type: 'string', value: 'merged' } }],
   [
     'ENUM_COMPUTED',
-    'ContractDefinitionError: wire (ENUM_COMPUTED.v): форма значения не разобрана: Computed.A',
+    'ContractDefinitionError: wire (ENUM_COMPUTED.v): the value form is not parsed: Computed.A',
   ],
-  ['AMBIENT_REF', 'ContractDefinitionError: wire (AMBIENT_REF.v): форма значения не разобрана: AMBIENT'],
+  ['AMBIENT_REF', 'ContractDefinitionError: wire (AMBIENT_REF.v): the value form is not parsed: AMBIENT'],
   [
     'PROP_REF',
     { 'PROP_REF.v': { type: 'string', value: 'v' }, 'PROP_REF.n.n': { type: 'number', value: 1 } },
   ],
-  ['NEG_BOOL', 'ContractDefinitionError: wire (NEG_BOOL.v): форма значения не разобрана: -true'],
-  ['TILDE', 'ContractDefinitionError: wire (TILDE.v): форма значения не разобрана: ~1'],
-  ['STR_MINUS', "ContractDefinitionError: wire (STR_MINUS.v): форма значения не разобрана: 'a' - 1"],
-  ['NUM_TIMES_STR', "ContractDefinitionError: wire (NUM_TIMES_STR.v): форма значения не разобрана: 2 * '3'"],
+  ['NEG_BOOL', 'ContractDefinitionError: wire (NEG_BOOL.v): the value form is not parsed: -true'],
+  ['TILDE', 'ContractDefinitionError: wire (TILDE.v): the value form is not parsed: ~1'],
+  ['STR_MINUS', "ContractDefinitionError: wire (STR_MINUS.v): the value form is not parsed: 'a' - 1"],
+  ['NUM_TIMES_STR', "ContractDefinitionError: wire (NUM_TIMES_STR.v): the value form is not parsed: 2 * '3'"],
   [
     'TPL_ENUM',
     { 'TPL_ENUM.v': { type: 'string', value: 'x:a' }, 'TPL_ENUM.n': { type: 'string', value: 'n:2' } },
   ],
-  ['REST', "ContractDefinitionError: wire (REST.f): форма значения не разобрана: (...a: string[]) => 'k'"],
+  ['REST', "ContractDefinitionError: wire (REST.f): the value form is not parsed: (...a: string[]) => 'k'"],
   [
     'DESTRUCT',
-    "ContractDefinitionError: wire (DESTRUCT.f): форма значения не разобрана: ({ a }: { a: string }) => 'k'",
+    "ContractDefinitionError: wire (DESTRUCT.f): the value form is not parsed: ({ a }: { a: string }) => 'k'",
   ],
   [
     'RETURN_FIRST',
-    "ContractDefinitionError: wire (RETURN_FIRST.f): форма значения не разобрана: function () { return 'k'; 'dead'; }",
+    "ContractDefinitionError: wire (RETURN_FIRST.f): the value form is not parsed: function () { return 'k'; 'dead'; }",
   ],
-  ['EMPTY_BODY', 'ContractDefinitionError: wire (EMPTY_BODY.f): форма значения не разобрана: () => {}'],
-  ['NUM_BUILDER', 'ContractDefinitionError: wire (NUM_BUILDER.f): форма значения не разобрана: () => 5'],
-  ['BIGINT_KEY', "ContractDefinitionError: wire (BIGINT_KEY): форма значения не разобрана: 1n: 'x'"],
-  ['BOOL_KEY', 'ContractDefinitionError: wire (BOOL_KEY): форма значения не разобрана: [true]: 1'],
+  ['EMPTY_BODY', 'ContractDefinitionError: wire (EMPTY_BODY.f): the value form is not parsed: () => {}'],
+  ['NUM_BUILDER', 'ContractDefinitionError: wire (NUM_BUILDER.f): the value form is not parsed: () => 5'],
+  ['BIGINT_KEY', "ContractDefinitionError: wire (BIGINT_KEY): the value form is not parsed: 1n: 'x'"],
+  ['BOOL_KEY', 'ContractDefinitionError: wire (BOOL_KEY): the value form is not parsed: [true]: 1'],
   ['NUM_KEY', { 'NUM_KEY.2': { type: 'string', value: 'two' } }],
-  ['CYC_VISIT', 'ContractDefinitionError: wire (CYC_VISIT.v): форма значения не разобрана: CV1'],
-  ['CYC_UNARY', 'ContractDefinitionError: wire (CYC_UNARY.v): форма значения не разобрана: -U1'],
-  ['CYC_TPL', 'ContractDefinitionError: wire (CYC_TPL.v): форма значения не разобрана: `${T1}`'],
-  ['CYC_LEFT', 'ContractDefinitionError: wire (CYC_LEFT.v): форма значения не разобрана: B1 + 1'],
-  ['CYC_RIGHT', 'ContractDefinitionError: wire (CYC_RIGHT.v): форма значения не разобрана: 1 + R1'],
+  ['CYC_VISIT', 'ContractDefinitionError: wire (CYC_VISIT.v): the value form is not parsed: CV1'],
+  ['CYC_UNARY', 'ContractDefinitionError: wire (CYC_UNARY.v): the value form is not parsed: -U1'],
+  ['CYC_TPL', 'ContractDefinitionError: wire (CYC_TPL.v): the value form is not parsed: `${T1}`'],
+  ['CYC_LEFT', 'ContractDefinitionError: wire (CYC_LEFT.v): the value form is not parsed: B1 + 1'],
+  ['CYC_RIGHT', 'ContractDefinitionError: wire (CYC_RIGHT.v): the value form is not parsed: 1 + R1'],
   [
     'CYC_OBJ',
-    'ContractDefinitionError: wire (CYC_OBJ.v.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a): форма значения не разобрана: O1',
+    'ContractDefinitionError: wire (CYC_OBJ.v.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a): the value form is not parsed: O1',
   ],
   [
     'CYC_ARR',
-    'ContractDefinitionError: wire (CYC_ARR.v[0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0]): форма значения не разобрана: A1',
+    'ContractDefinitionError: wire (CYC_ARR.v[0][0][0][0][0][0][0][0][0][0][0][0][0][0][0][0]): the value form is not parsed: A1',
   ],
   [
     'DEPTH_LITERAL_OK',
@@ -171,12 +171,12 @@ const CASES: ReadonlyArray<readonly [string, unknown]> = [
   ],
   [
     'DEPTH_LITERAL_OVER',
-    'ContractDefinitionError: wire (DEPTH_LITERAL_OVER.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a): форма значения не разобрана: 1',
+    'ContractDefinitionError: wire (DEPTH_LITERAL_OVER.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a): the value form is not parsed: 1',
   ],
   ['DEPTH_EMPTY_OK', {}],
   [
     'DEPTH_EMPTY_OVER',
-    'ContractDefinitionError: wire (DEPTH_EMPTY_OVER.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a): форма значения не разобрана: {}',
+    'ContractDefinitionError: wire (DEPTH_EMPTY_OVER.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a): the value form is not parsed: {}',
   ],
   [
     'DEPTH_BUILDER_OK',
@@ -190,12 +190,12 @@ const CASES: ReadonlyArray<readonly [string, unknown]> = [
   ],
   [
     'DEPTH_BUILDER_OVER',
-    "ContractDefinitionError: wire (DEPTH_BUILDER_OVER.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a): форма значения не разобрана: 'k'",
+    "ContractDefinitionError: wire (DEPTH_BUILDER_OVER.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a): the value form is not parsed: 'k'",
   ],
   ['DEPTH_KEY_OK', {}],
   [
     'DEPTH_KEY_OVER',
-    "ContractDefinitionError: wire (DEPTH_KEY_OVER.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a): форма значения не разобрана: 'k'",
+    "ContractDefinitionError: wire (DEPTH_KEY_OVER.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a.a): the value form is not parsed: 'k'",
   ],
 ];
 const dir = mkdtempSync(join(tmpdir(), 'contracts-wire-edges-'));
@@ -207,9 +207,9 @@ afterAll(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-// Одна таблица на все компиляторы: значения обязаны совпасть у 5.9, 6.0 и 7.x.
-describe.each(COMPILERS)('wireFromTypeScript: края разбора — %s (%s)', (compiler) => {
-  // Одна программа на всю таблицу: сборка программы TypeScript — самая дорогая часть случая.
+// One table for all compilers: the values must match in 5.9, 6.0 and 7.x.
+describe.each(COMPILERS)('wireFromTypeScript: parsing edges: %s (%s)', (compiler) => {
+  // One program for the whole table: building a TypeScript program is the most expensive part of a case.
   let program: TypeScriptProgram;
   beforeAll(() => {
     program = createProgram([join(dir, 'edge.ts')], { compiler });
@@ -229,9 +229,9 @@ describe.each(COMPILERS)('wireFromTypeScript: края разбора — %s (%s
     expect(result).toEqual(expected);
   });
 
-  it('файла нет в переданной программе — отказ с причиной, а не TypeError', () => {
+  it('the file is not in the passed program: a rejection with a reason, not a TypeError', () => {
     expect(() => wireFromTypeScript({ file: join(dir, 'lonely.ts'), names: ['LONELY'], program })).toThrow(
-      `wire (${join(dir, 'lonely.ts')}): файл не найден программой TypeScript`,
+      `wire (${join(dir, 'lonely.ts')}): file not found by the TypeScript program`,
     );
     expect(wireFromTypeScript({ file: join(dir, 'edge.ts'), names: ['Kind'], program })).toEqual({
       'Kind.A': { type: 'string', value: 'a' },

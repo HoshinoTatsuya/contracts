@@ -3,10 +3,10 @@ import type ts from 'typescript';
 import type { SYNTAX_GUARDS } from '../typescript/engine/syntax-guards.constant';
 
 /**
- * Фасад дерева разбора: проверки вида узла и словари видов. Типы узлов — из
- * TypeScript 5.9 (только для компиляции пакета): у TS 7 узлы той же формы
- * (`kind`, `parent`, `name`, `initializer`, `getText`…), а числа видов берутся
- * из словарей установленного компилятора, а не из констант.
+ * The parse tree facade: node kind checks and kind dictionaries. The node types come from
+ * TypeScript 5.9 (only for compiling the package): in TS 7 the nodes have the same shape
+ * (`kind`, `parent`, `name`, `initializer`, `getText`…), and the kind numbers are taken
+ * from the dictionaries of the installed compiler, not from constants.
  */
 export type EngineSyntax = Pick<typeof ts, (typeof SYNTAX_GUARDS)[number]> & {
   readonly SyntaxKind: typeof ts.SyntaxKind;

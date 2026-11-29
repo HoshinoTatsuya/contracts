@@ -9,26 +9,26 @@ import type { Finding } from '../types/finding.type';
 import type { Shape } from '../types/shape.type';
 
 /**
- * Режим зеркала: две копии одного контракта обязаны совпадать по форме
- * целиком — поля, обязательность, строки на проводе, ограничения, политика
- * неизвестных полей. Сравниваются РАЗОБРАННЫЕ формы, а не текст: перенос
- * строки, порядок полей, `'a' | 'b'` против `z.enum(['a', 'b'])` расхождения
- * не дают. Каждое различие — отдельная находка с путём (`mirror-difference`).
+ * Mirror mode: two copies of one contract must match by shape
+ * entirely: fields, optionality, wire strings, constraints, the unknown field
+ * policy. PARSED shapes are compared, not text: a line break,
+ * the field order, `'a' | 'b'` against `z.enum(['a', 'b'])` give no
+ * divergence. Every difference is a separate finding with a path (`mirror-difference`).
  *
- * Совпадение копий не доказывает совместимость там, где форма не выражает
- * семантику: две одинаково записанные `transform` могут вызывать разные
- * функции. Поэтому непрозрачный узел (`opaque`) — находка `not-proven`, а
- * значение, которое JSON не переносит (`Date`, `bigint`, `undefined` в
- * массиве), — `json-lossy`, даже если копии совпали.
+ * A match of the copies does not prove compatibility where the shape does not express
+ * the semantics: two identically written `transform`s may call different
+ * functions. So an opaque node (`opaque`) is a `not-proven` finding, and
+ * a value that JSON does not carry (`Date`, `bigint`, `undefined` in an
+ * array) is `json-lossy`, even if the copies matched.
  */
 export function diffShapes(
   left: Shape,
   right: Shape,
   options: { readonly contract: string; readonly labels?: readonly [string, string] },
 ): Finding[] {
-  const [here, there] = options.labels ?? ['здесь', 'там'];
+  const [here, there] = options.labels ?? ['here', 'there'];
   const findings: Finding[] = [];
-  const at = (path: string): string => (path === '' ? 'корень' : `«${path}»`);
+  const at = (path: string): string => (path === '' ? 'root' : `"${path}"`);
   const add = (path: string, message: string): void => {
     findings.push({
       contract: options.contract,
@@ -38,24 +38,24 @@ export function diffShapes(
     });
   };
   const join = (path: string, name: string): string => (path === '' ? name : `${path}.${name}`);
-  const quoted = (values: readonly string[]): string => values.map((value) => `«${value}»`).join(', ');
+  const quoted = (values: readonly string[]): string => values.map((value) => `"${value}"`).join(', ');
   const constraints = (shape: Shape): string => {
     const { kind: _kind, ...rest } = shape as Shape & Record<string, unknown>;
     return stableJson(rest);
   };
 
-  /** Непрозрачные узлы и то, что JSON не переносит, — в одной копии формы. */
+  /** Opaque nodes and what JSON does not carry, in one copy of the shape. */
   const hazards = (shape: Shape, path: string, inArray: boolean): void => {
     const push = (code: Finding['code'], message: string): void => {
       findings.push({ contract: options.contract, code, path, message: `${at(path)}: ${message}` });
     };
     switch (shape.kind) {
       case 'opaque':
-        // Поведение описано целиком (default, встроенная нормализация, coerce): одинаковые копии — одинаковое поведение.
+        // The behaviour is fully described (default, built-in normalization, coerce): identical copies mean identical behaviour.
         if (shape.semantics === undefined) {
           push(
             FINDING_CODE.notProven,
-            `${describeShape(shape)} — совпадение копий не доказывает, что семантика вне формы одна и та же`,
+            `${describeShape(shape)}: a match of the copies does not prove that the semantics outside the shape is the same`,
           );
           return;
         }
@@ -63,11 +63,11 @@ export function diffShapes(
         return;
       case 'date':
       case 'bigint':
-        push(FINDING_CODE.jsonLossy, `${describeShape(shape)} не переживает JSON`);
+        push(FINDING_CODE.jsonLossy, `${describeShape(shape)} does not survive JSON`);
         return;
       case 'undefined':
         if (inArray) {
-          push(FINDING_CODE.jsonLossy, 'undefined в массиве по JSON едет как null');
+          push(FINDING_CODE.jsonLossy, 'undefined in an array travels over JSON as null');
         }
         return;
       case 'object':
@@ -103,7 +103,7 @@ export function diffShapes(
   };
 
   const visit = (a: Shape, b: Shape, path: string): void => {
-    // Текст причины непрозрачного узла — для человека: копии сравниваются без него.
+    // The reason text of an opaque node is for humans: the copies are compared without it.
     if (shapeKey(a) === shapeKey(b)) {
       return;
     }
@@ -117,10 +117,10 @@ export function diffShapes(
         const onlyHere = Object.keys(a.fields).filter((name) => !Object.hasOwn(other.fields, name));
         const onlyThere = Object.keys(other.fields).filter((name) => !Object.hasOwn(a.fields, name));
         for (const name of onlyHere) {
-          add(join(path, name), `поле есть ${here}, нет ${there}`);
+          add(join(path, name), `the field exists ${here}, not ${there}`);
         }
         for (const name of onlyThere) {
-          add(join(path, name), `поле есть ${there}, нет ${here}`);
+          add(join(path, name), `the field exists ${there}, not ${here}`);
         }
         for (const [name, field] of Object.entries(a.fields)) {
           const twin = ownField(other.fields, name);
@@ -130,24 +130,24 @@ export function diffShapes(
           if (field.optional !== twin.optional) {
             add(
               join(path, name),
-              `${here} ${field.optional ? 'необязательное' : 'обязательное'}, ${there} ${twin.optional ? 'необязательное' : 'обязательное'}`,
+              `${here} ${field.optional ? 'optional' : 'required'}, ${there} ${twin.optional ? 'optional' : 'required'}`,
             );
           }
           if ((field.undefinedAccepted === true) !== (twin.undefinedAccepted === true)) {
             const shown = (accepted: boolean): string =>
-              accepted ? 'принимает явное undefined' : 'явное undefined не принимает';
+              accepted ? 'accepts an explicit undefined' : 'does not accept an explicit undefined';
             add(
               join(path, name),
-              `${here} ${shown(field.undefinedAccepted === true)}, ${there} ${shown(twin.undefinedAccepted === true)} (писатель с undefined по JSON теряет поле)`,
+              `${here} ${shown(field.undefinedAccepted === true)}, ${there} ${shown(twin.undefinedAccepted === true)} (a writer with undefined loses the field over JSON)`,
             );
           }
           visit(field.shape, twin.shape, join(path, name));
         }
         if (a.unknownKeys !== other.unknownKeys) {
-          const policy = { strip: 'выбрасывает', reject: 'отвергает', keep: 'сохраняет' } as const;
+          const policy = { strip: 'drops', reject: 'rejects', keep: 'keeps' } as const;
           add(
             path,
-            `неизвестные поля ${here} ${policy[a.unknownKeys]}, ${there} ${policy[other.unknownKeys]}`,
+            `unknown fields: ${here} ${policy[a.unknownKeys]}, ${there} ${policy[other.unknownKeys]}`,
           );
         } else if (a.unknownKeys === 'keep') {
           visit(a.rest ?? { kind: 'unknown' }, other.rest ?? { kind: 'unknown' }, `${path}{*}`);
@@ -159,10 +159,10 @@ export function diffShapes(
         const onlyHere = a.values.filter((value) => !other.values.includes(value));
         const onlyThere = other.values.filter((value) => !a.values.includes(value));
         if (onlyHere.length > 0) {
-          add(path, `строки на проводе только ${here}: ${quoted(onlyHere)}`);
+          add(path, `wire strings only ${here}: ${quoted(onlyHere)}`);
         }
         if (onlyThere.length > 0) {
-          add(path, `строки на проводе только ${there}: ${quoted(onlyThere)}`);
+          add(path, `wire strings only ${there}: ${quoted(onlyThere)}`);
         }
         return;
       }
@@ -171,7 +171,7 @@ export function diffShapes(
         if (a.minItems !== other.minItems || a.maxItems !== other.maxItems) {
           add(
             path,
-            `границы длины ${here} [${a.minItems ?? 0}, ${a.maxItems ?? '∞'}], ${there} [${other.minItems ?? 0}, ${other.maxItems ?? '∞'}]`,
+            `length bounds ${here} [${a.minItems ?? 0}, ${a.maxItems ?? '∞'}], ${there} [${other.minItems ?? 0}, ${other.maxItems ?? '∞'}]`,
           );
         }
         visit(a.element, other.element, `${path}[]`);
@@ -186,9 +186,9 @@ export function diffShapes(
       case 'tuple': {
         const other = b as typeof a;
         if (a.items.length !== other.items.length) {
-          add(path, `кортеж ${here} из ${a.items.length}, ${there} из ${other.items.length}`);
+          add(path, `tuple ${here} of ${a.items.length}, ${there} of ${other.items.length}`);
         } else if (tupleMinimum(a) !== tupleMinimum(other)) {
-          add(path, `кортеж ${here} требует ${tupleMinimum(a)} членов, ${there} — ${tupleMinimum(other)}`);
+          add(path, `tuple ${here} requires ${tupleMinimum(a)} members, ${there} ${tupleMinimum(other)}`);
         }
         a.items.forEach((item, index) => {
           const twin = other.items[index];
@@ -199,7 +199,7 @@ export function diffShapes(
         if ((a.rest === undefined) !== (other.rest === undefined)) {
           add(
             path,
-            `хвост кортежа ${a.rest === undefined ? there : here}, нет ${a.rest === undefined ? here : there}`,
+            `tuple rest exists ${a.rest === undefined ? there : here}, not ${a.rest === undefined ? here : there}`,
           );
         } else if (a.rest !== undefined && other.rest !== undefined) {
           visit(a.rest, other.rest, `${path}[...]`);
@@ -225,10 +225,10 @@ export function diffShapes(
           return;
         }
         for (const option of onlyHere) {
-          add(path, `вариант ${describeShape(option)} есть ${here}, нет ${there}`);
+          add(path, `variant ${describeShape(option)} exists ${here}, not ${there}`);
         }
         for (const option of onlyThere) {
-          add(path, `вариант ${describeShape(option)} есть ${there}, нет ${here}`);
+          add(path, `variant ${describeShape(option)} exists ${there}, not ${here}`);
         }
         return;
       }
@@ -237,20 +237,20 @@ export function diffShapes(
         if (a.semantics !== other.semantics || (a.exact === true) !== (other.exact === true)) {
           add(
             path,
-            `поведение ${here} «${a.semantics ?? a.reason}», ${there} «${other.semantics ?? other.reason}»`,
+            `behaviour ${here} "${a.semantics ?? a.reason}", ${there} "${other.semantics ?? other.reason}"`,
           );
         }
         visit(a.upper, other.upper, path);
         if (shapeKey(a.lower ?? null) !== shapeKey(other.lower ?? null)) {
           add(
             path,
-            `принято наверняка ${here} ${a.lower === undefined ? 'ничего' : describeShape(a.lower)}, ${there} ${other.lower === undefined ? 'ничего' : describeShape(other.lower)}`,
+            `surely accepted ${here} ${a.lower === undefined ? 'nothing' : describeShape(a.lower)}, ${there} ${other.lower === undefined ? 'nothing' : describeShape(other.lower)}`,
           );
         }
         return;
       }
       default:
-        add(path, `ограничения ${here} ${constraints(a)}, ${there} ${constraints(b)}`);
+        add(path, `constraints ${here} ${constraints(a)}, ${there} ${constraints(b)}`);
     }
   };
 

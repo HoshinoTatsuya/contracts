@@ -1,7 +1,7 @@
 /**
- * Полный набор запускается ТОЛЬКО через `pnpm test` (jest-groups: группы
- * ≤300 тестов, ≤2 воркера, последовательно). Прямой `jest` — для одного-двух
- * файлов и тоже с --maxWorkers=2.
+ * The full suite runs ONLY through `pnpm test` (jest-groups: groups of
+ * ≤300 tests, ≤2 workers, sequentially). Direct `jest` is for one or two
+ * files, and also with --maxWorkers=2.
  */
 /** @type {import('jest').Config} */
 module.exports = {
@@ -10,7 +10,7 @@ module.exports = {
   testMatch: ['**/*.spec.ts'],
   transform: { '^.+\\.ts$': ['ts-jest', { tsconfig: 'tsconfig.json' }] },
   maxWorkers: 2,
-  // Своё зависание (git, дочерний процесс) падает тестом, а не держит общую блокировку прогонов.
+  // Our own hang (git, a child process) fails as a test instead of holding the shared run lock.
   testTimeout: 60_000,
   clearMocks: true,
   restoreMocks: true,

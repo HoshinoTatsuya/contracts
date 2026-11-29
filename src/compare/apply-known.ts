@@ -4,12 +4,12 @@ import type { Verdict } from '../types/verdict.type';
 import { findingKey } from './finding-key';
 
 /**
- * Известные расхождения — адресно (`findingKey`) и с причиной. Запись может
- * адресовать нарушение, «не доказано» или замечание: допущенная находка уходит
- * из вердикта. Запись, которой не соответствует ни одна находка, —
- * устаревшая (иначе допущение пережило бы починку и прикрыло бы следующее
- * расхождение по тому же адресу); запись с причиной короче `minReasonLength`
- * — необъяснённая.
+ * Known divergences are addressed (`findingKey`) and come with a reason. An entry may
+ * address a violation, a "not proven" or a note: an allowed finding leaves
+ * the verdict. An entry that no finding corresponds to is
+ * stale (otherwise the allowance would outlive the fix and cover the next
+ * divergence at the same address); an entry with a reason shorter than `minReasonLength`
+ * is unexplained.
  */
 export function applyKnown(
   verdict: Verdict,

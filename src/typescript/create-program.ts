@@ -4,16 +4,16 @@ import { loadTypeScript } from './engine/load-type-script';
 import { PROGRAM_ENTRIES } from './program-entries.constant';
 
 /**
- * Программа TypeScript для снятия формы — одна сборка на несколько
- * `shapeFromTypeScript`/`wireFromTypeScript`. Компилятор — установленный
- * `typescript` (5.9/6.x — JS API в процессе, 7.x — процесс компилятора на
- * Go), выбирается по его фактическому API. tsconfig проекта (алиасы путей,
- * `moduleResolution`, `allowJs`, `target`), но `strict` всегда — без
- * `strictNullChecks` компилятор стирает `null` и `undefined` из типов, и
- * необязательность полей пропала бы из снимка. Строка вместо опций — путь к
+ * A TypeScript program for taking shapes: one build for several
+ * `shapeFromTypeScript`/`wireFromTypeScript` calls. The compiler is the installed
+ * `typescript` (5.9/6.x: the JS API in process, 7.x: a Go compiler
+ * process), chosen by its actual API. The project tsconfig (path aliases,
+ * `moduleResolution`, `allowJs`, `target`), but always `strict`: without
+ * `strictNullChecks` the compiler erases `null` and `undefined` from types, and
+ * field optionality would disappear from the snapshot. A string instead of options is the path to
  * tsconfig.
  *
- * Программу освобождает `dispose()`: у TS 7 это остановка процесса.
+ * The program is released by `dispose()`: in TS 7 this stops the process.
  */
 export function createProgram(
   files: readonly string[],

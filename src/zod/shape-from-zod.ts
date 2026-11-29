@@ -20,33 +20,33 @@ import type { ZodDef as Def } from '../types/zod-def.type';
 import { formatDescriptor } from './format-descriptor';
 
 /**
- * Форма на проводе по схеме Zod 4 — обход `_zod.def`, без импорта zod.
+ * The wire shape from a Zod 4 schema: a walk over `_zod.def`, without importing zod.
  *
- * Описывается ВХОД. То, что форма не выражает, не превращается ни в «что
- * угодно», ни в молчаливый пропуск, а становится `opaque` с границами:
+ * The INPUT is described. What the shape does not express turns neither into "anything"
+ * nor into a silent skip, but becomes `opaque` with bounds:
  *
- * - `coerce` — принимает что угодно, наверняка — значения своего типа в своих
- *   ограничениях (на них приведение — тождество);
- * - `catch` — принимает что угодно, но значение вне внутренней схемы молча
- *   заменяется запасным; наверняка «понято так же» — внутренняя схема;
- * - `preprocess`, `transform`, выход `pipe` после преобразования, кодеки
- *   (`stringbool`), `refine`/`superRefine`, проверка после `trim`/
- *   `toLowerCase`, функция формата, `xor` с пересекающимися вариантами,
- *   `looseRecord`, пересечение объектов с `catchall` — граница сверху,
- *   наверняка — ничего;
- * - `pipe` без преобразований между простыми типами — ограничения складываются.
+ * - `coerce` accepts anything; surely: values of its own type within its own
+ *   constraints (on them the coercion is the identity);
+ * - `catch` accepts anything, but a value outside the inner schema is silently
+ *   replaced by the fallback; surely "understood the same way": the inner schema;
+ * - `preprocess`, `transform`, the output of `pipe` after a transformation, codecs
+ *   (`stringbool`), `refine`/`superRefine`, a check after `trim`/
+ *   `toLowerCase`, a format function, `xor` with overlapping variants,
+ *   `looseRecord`, an intersection of objects with `catchall`: an upper bound,
+ *   surely: nothing;
+ * - `pipe` without transformations between simple types: the constraints add up.
  *
- * Обязательность поля — как у установленного zod НА ДЕЛЕ: объект разбирается
- * пустым, и поле без отклонения по своему пути необязательно. Внутренние флаги
- * (`optin`) меняются от минора к минору, поведение — тоже, и снимок обязан
- * описывать поведение. `record` с конечным набором ключей (`z.enum`) —
- * объект: zod 4 требует каждый ключ и отвергает чужие.
+ * Whether a field is required follows the installed zod IN PRACTICE: an object is parsed
+ * empty, and a field without an issue at its path is optional. Internal flags
+ * (`optin`) change from minor to minor, so does the behaviour, and the snapshot must
+ * describe the behaviour. A `record` with a finite key set (`z.enum`) is
+ * an object: zod 4 requires every key and rejects foreign ones.
  *
- * Вид без формы на проводе (функция, промис, Map, Set, symbol, NaN, `custom`),
- * рекурсия через `lazy` и вложенность глубже `CONTRACT_FORMAT.MAX_SHAPE_DEPTH`
- * — отказ `ContractDefinitionError` с путём.
+ * A kind without a wire shape (a function, a promise, Map, Set, symbol, NaN, `custom`),
+ * recursion through `lazy` and nesting deeper than `CONTRACT_FORMAT.MAX_SHAPE_DEPTH`
+ * are a `ContractDefinitionError` rejection with a path.
  */
-export function shapeFromZod(schema: unknown, contract = 'контракт'): Shape {
+export function shapeFromZod(schema: unknown, contract = 'contract'): Shape {
   const active = new Set<unknown>();
   let depth = 0;
 
@@ -56,7 +56,7 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
       throw new ContractDefinitionError(
         contract,
         path,
-        'не схема Zod 4: нет `_zod.def` (zod 3 не поддерживается)',
+        'not a Zod 4 schema: no `_zod.def` (zod 3 is not supported)',
       );
     }
     return def;
@@ -66,7 +66,7 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
     throw new ContractDefinitionError(contract, path, detail);
   };
 
-  /** Экземпляр проверки по её описанию — чтобы узнать, чем формат отличается от своего умолчания. */
+  /** An instance of the check from its description, to learn how the format differs from its default. */
   const owners = new WeakMap<Def, unknown>();
   const checksOf = (def: Def, node?: unknown): Def[] => {
     if (typeof def.check === 'string' && node !== undefined) {
@@ -83,21 +83,21 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
     return [...own, ...listed].filter((check) => check !== undefined);
   };
 
-  /** Причина, по которой проверка не входит в форму. */
+  /** The reason why the check is not part of the shape. */
   const foreign = (check: Def): string => {
     if (check.check === 'custom') {
       return 'refine';
     }
-    return `проверка «${String(check.check)}»`;
+    return `check "${String(check.check)}"`;
   };
 
   const withReasons = (shape: Shape, reasons: readonly string[]): Shape =>
     reasons.length === 0 ? shape : opaqueShape([...new Set(reasons)].join('; '), shape);
 
   /**
-   * Своё условие `when` у проверки: проверка применяется не всегда, поэтому
-   * входит только в «принято наверняка», а не в границу приёма. Умолчание zod
-   * у проверок длины («у значения есть длина») условием не считается.
+   * A check's own `when` condition: the check does not always apply, so
+   * it goes only into "surely accepted", not into the acceptance bound. The zod default
+   * of length checks ("the value has a length") is not considered a condition.
    */
   const conditional = (check: Def): boolean => {
     if (typeof check.when !== 'function') {
@@ -109,7 +109,7 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
     );
   };
 
-  /** Встроенная нормализация zod по тексту её функции; своя `overwrite(fn)` — `undefined`. */
+  /** A built-in zod normalization by the text of its function; a custom `overwrite(fn)` is `undefined`. */
   const overwriteName = (check: Def): string | undefined => {
     if (typeof check.tx !== 'function') {
       return undefined;
@@ -119,7 +119,7 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
     return match?.[1];
   };
 
-  /** Версия zod узла (`_zod.version`) — для форматов, которые zod проверяет функцией. */
+  /** The zod version of the node (`_zod.version`), for formats that zod checks with a function. */
   const versionOf = (node: unknown): string | undefined => {
     const version = (
       node as { _zod?: { version?: { major?: unknown; minor?: unknown; patch?: unknown } } } | null
@@ -130,10 +130,10 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
   };
 
   /**
-   * Чем проверка длины строки считает длину — по ПОВЕДЕНИЮ самой проверки:
-   * zod до 4.6 — единицами UTF-16 (`'😀'.length === 2`), с 4.6 — кодовыми
-   * точками. `true` — кодовыми точками; `undefined` — не удалось узнать.
-   * Граница, при которой единица не важна (`min(1)`, `max(0)`), — `false`.
+   * How a string length check counts length, by the BEHAVIOUR of the check itself:
+   * zod before 4.6 counts UTF-16 units (`'😀'.length === 2`), since 4.6 code
+   * points. `true` means code points; `undefined` means it could not be learned.
+   * A bound at which the unit does not matter (`min(1)`, `max(0)`) gives `false`.
    */
   const lengthInCodePoints = (check: Def): boolean | undefined => {
     const owner = owners.get(check) as { _zod?: { check?: unknown } } | undefined;
@@ -156,11 +156,11 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
       return undefined;
     }
     const accepted = payload.issues.length === 0;
-    // min: единицы UTF-16 принимают, кодовые точки — нет; max и length — наоборот.
+    // min: UTF-16 units accept, code points do not; max and length the other way round.
     return minimum ? !accepted : accepted;
   };
 
-  /** Строка по списку проверок без нормализации: границы длины (с единицей), шаблоны, форматы. */
+  /** A string from a list of checks without normalization: length bounds (with the unit), patterns, formats. */
   const stringOf = (checks: readonly Def[], version: string | undefined): Shape => {
     let minLength: number | undefined;
     let maxLength: number | undefined;
@@ -171,7 +171,7 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
     const unit = (check: Def): void => {
       const measured = lengthInCodePoints(check);
       if (measured === undefined) {
-        reasons.push('единица длины строки не определена');
+        reasons.push('the string length unit is not determined');
       } else if (measured) {
         codePoints = true;
       }
@@ -199,7 +199,7 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
           const descriptor = formatDescriptor(check, owners.get(check), version);
           formats.push(descriptor.format);
           if (descriptor.opaque) {
-            reasons.push(`формат «${String(check.format)}» проверяется функцией`);
+            reasons.push(`format "${String(check.format)}" is checked by a function`);
           }
           break;
         }
@@ -223,7 +223,7 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
     );
   };
 
-  /** Проверки с условием `when` — только в «принято наверняка»: граница приёма — без них. */
+  /** Checks with a `when` condition go only into "surely accepted": the acceptance bound is without them. */
   const withConditions = (checks: readonly Def[], build: (checks: readonly Def[]) => Shape): Shape => {
     const unconditional = checks.filter((check) => !conditional(check));
     if (unconditional.length === checks.length) {
@@ -231,16 +231,16 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
     }
     const full = canonicalShape(build(checks));
     return opaqueShape(
-      'проверка с условием when: применяется не всегда',
+      'a check with a when condition: it does not always apply',
       build(unconditional),
       full.kind === 'opaque' ? undefined : full,
     );
   };
 
   /**
-   * Длина строки ПОСЛЕ `trim` — шаблоном на вход: `trim().min(1)` принимает
-   * ровно строки с непробельным знаком. Пробельные знаки `\s` — те же, что
-   * снимает `String.prototype.trim`; флаг `u` — длина в кодовых точках.
+   * String length AFTER `trim` as a pattern on the input: `trim().min(1)` accepts
+   * exactly the strings with a non-whitespace character. The whitespace characters `\s` are the same ones that
+   * `String.prototype.trim` strips; the `u` flag means length in code points.
    */
   const trimmedLength = (check: Def): string[] | undefined => {
     const measured = lengthInCodePoints(check);
@@ -277,7 +277,7 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
     if (first < 0) {
       return input;
     }
-    // Нормализация (trim, toLowerCase…) и проверки после неё видят не вход, а результат.
+    // Normalization (trim, toLowerCase…) and the checks after it see the result, not the input.
     const after = all.slice(first);
     const names: string[] = [];
     const steps: string[] = [];
@@ -288,7 +288,7 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
         const name = overwriteName(check);
         determined &&= name !== undefined;
         names.push(name ?? 'overwrite');
-        steps.push(name ?? 'overwrite(функция)');
+        steps.push(name ?? 'overwrite(function)');
       } else {
         const alone = canonicalShape(stringOf([check], version));
         determined &&= !conditional(check) && alone.kind !== 'opaque';
@@ -296,10 +296,10 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
         steps.push(shapeKey(alone));
       }
     }
-    const semantics = determined ? `после ${JSON.stringify(steps)}` : undefined;
+    const semantics = determined ? `after ${JSON.stringify(steps)}` : undefined;
     const reason = [...new Set(names)].join(', ');
     if (post.length === 0) {
-      // Нормализация ничего не отвергает: приём прежний, меняется только выход.
+      // Normalization rejects nothing: acceptance is unchanged, only the output changes.
       return exactShape(reason, input, semantics);
     }
     const lengthsAfterTrim =
@@ -323,17 +323,17 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
       }
     }
     if (exactInput.kind === 'opaque') {
-      return opaqueShape(`проверка после ${reason}`, input);
+      return opaqueShape(`check after ${reason}`, input);
     }
     return {
       kind: 'opaque',
-      reason: `проверка после ${reason}`,
+      reason: `check after ${reason}`,
       upper: input,
       ...(semantics === undefined ? {} : { semantics }),
     };
   };
 
-  /** Число по списку проверок без нормализации. */
+  /** A number from a list of checks without normalization. */
   const numberOf = (checks: readonly Def[]): Shape => {
     const shape: {
       kind: 'number';
@@ -373,7 +373,7 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
           if (current === undefined || isMultiple(value, current)) {
             shape.multipleOf = value;
           } else if (!isMultiple(current, value)) {
-            reasons.push('несколько multipleOf');
+            reasons.push('several multipleOf');
           }
           break;
         }
@@ -395,7 +395,7 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
             lower(-3.4028234663852886e38, true);
             upper(3.4028234663852886e38, true);
           } else if (format !== 'float64') {
-            reasons.push(`формат числа «${format}»`);
+            reasons.push(`number format "${format}"`);
           }
           break;
         }
@@ -408,17 +408,15 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
   };
 
   /**
-   * Проверки после своей `overwrite(fn)` видят результат функции — на вход не
-   * переносятся; без проверок после неё приём прежний, меняется только выход.
+   * Checks after a custom `overwrite(fn)` see the result of the function and are not
+   * carried over to the input; without checks after it acceptance is unchanged, only the output changes.
    */
   const overwritten = (input: Shape, after: readonly Def[]): Shape => {
     if (after.length === 0) {
       return input;
     }
     const post = after.filter((check) => check.check !== 'overwrite');
-    return post.length === 0
-      ? exactShape('overwrite', input)
-      : opaqueShape('проверка после overwrite', input);
+    return post.length === 0 ? exactShape('overwrite', input) : opaqueShape('check after overwrite', input);
   };
 
   const numberShape = (def: Def): Shape => {
@@ -462,7 +460,7 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
     return overwritten(withConditions(before, build), first < 0 ? [] : all.slice(first));
   };
 
-  /** Любая проверка у вида, который проверок формы не несёт (объект, объединение…), — `refine` и подобное. */
+  /** Any check on a kind that carries no shape checks (an object, a union…): `refine` and the like. */
   const plainChecks = (shape: Shape, def: Def): Shape =>
     withReasons(
       shape,
@@ -482,16 +480,16 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
     if (value === undefined) {
       return { kind: 'undefined' };
     }
-    return fail(path, `литерал без формы на проводе: ${typeof value}`);
+    return fail(path, `a literal without a wire shape: ${typeof value}`);
   };
 
-  /** Значения, которые схема принимает на деле (`_zod.values`): у числового нативного enum это числа, а не обратные имена. */
+  /** The values the schema accepts in practice (`_zod.values`): for a numeric native enum these are numbers, not reverse names. */
   const valuesOf = (node: unknown, fallback: readonly unknown[]): readonly unknown[] => {
     const values = (node as { _zod?: { values?: unknown } })._zod?.values;
     return values instanceof Set ? [...values] : fallback;
   };
 
-  /** Тот же узел без своих проверок (`refine`/`superRefine`): разбор-проба видит только форму. */
+  /** The same node without its own checks (`refine`/`superRefine`): the probe parse sees only the shape. */
   const withoutChecks = (node: unknown, def: Def): unknown => {
     const checks = def.checks;
     const Constructor = (node as { _zod?: { constr?: unknown } })._zod?.constr;
@@ -501,23 +499,23 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
   };
 
   /**
-   * Обязательность полей объекта (и словаря с конечным набором ключей) — по
-   * ПОВЕДЕНИЮ установленного zod, двумя разборами:
+   * Whether the fields of an object (and of a record with a finite key set) are required follows
+   * the BEHAVIOUR of the installed zod, by two parses:
    *
-   * - `{}` — поле без отклонения по своему пути может отсутствовать
+   * - `{}`: a field without an issue at its path may be absent
    *   (`optional`);
-   * - все поля `undefined` — поле, которое отсутствовать не может, но
-   *   принимает `undefined` (`z.unknown()`, `z.any()`, `union([…,
-   *   z.undefined()])` с zod 4.4), — `undefinedAccepted`: писатель вправе
-   *   положить `undefined`, по JSON поле пропадёт, а читатель его требует.
+   * - all fields `undefined`: a field that cannot be absent but
+   *   accepts `undefined` (`z.unknown()`, `z.any()`, `union([…,
+   *   z.undefined()])` with zod 4.4) is `undefinedAccepted`: the writer may
+   *   put `undefined`, over JSON the field disappears, and the reader requires it.
    *
-   * Разбирается объект БЕЗ своих проверок (`refine`/`superRefine` объекта):
-   * проверка «хотя бы одно из a/b» с `path: ['b']` иначе делала `b`
-   * «обязательным», и граница `upper` переставала быть надмножеством.
-   * Схема исполняется: `preprocess`/`transform`/`refine` полей видят
-   * `undefined`. Разбор бросил исключение — поле за полем: поле, бросающее
-   * на `undefined`, обязательно (читатель его отсутствие не переживёт).
-   * Асинхронный разбор — отказ: контракт разбирается синхронно.
+   * The object is parsed WITHOUT its own checks (`refine`/`superRefine` of the object):
+   * otherwise the check "at least one of a/b" with `path: ['b']` made `b`
+   * "required", and the `upper` bound stopped being a superset.
+   * The schema is executed: `preprocess`/`transform`/`refine` of the fields see
+   * `undefined`. If the parse threw, it goes field by field: a field that throws
+   * on `undefined` is required (the reader will not survive its absence).
+   * An asynchronous parse is a rejection: the contract is parsed synchronously.
    */
   const fieldPresence = (
     node: unknown,
@@ -529,14 +527,14 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
     if (typeof (node as { '~standard'?: { validate?: unknown } })['~standard']?.validate !== 'function') {
       return null;
     }
-    // Проверки объекта (refine с path) не говорят, может ли поле отсутствовать: разбирается объект без них.
+    // Object checks (refine with path) do not tell whether a field may be absent: the object is parsed without them.
     const probe = withoutChecks(node, def);
     const rejected = (value: unknown): Set<string> | null => {
       const outcome = validateStandard(probe, value);
       if (outcome.kind === 'async') {
         return fail(
           path,
-          'асинхронная схема (async refine/transform): обязательность полей не определить синхронно',
+          'an asynchronous schema (async refine/transform): whether the fields are required cannot be determined synchronously',
         );
       }
       if (outcome.kind === 'threw') {
@@ -555,7 +553,7 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
       if (outcome.kind === 'async') {
         return fail(
           path === '' ? name : `${path}.${name}`,
-          'асинхронная схема (async refine/transform): обязательность поля не определить синхронно',
+          'an asynchronous schema (async refine/transform): whether the field is required cannot be determined synchronously',
         );
       }
       return outcome.kind === 'value';
@@ -611,7 +609,7 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
     const value = visit(def.valueType, `${path}{*}`);
     const loose = def.mode === 'loose';
     if (key.kind === 'enum') {
-      // Конечный набор ключей: zod 4 требует каждый (кроме partialRecord) и отвергает чужие (кроме looseRecord).
+      // A finite key set: zod 4 requires each one (except partialRecord) and rejects foreign ones (except looseRecord).
       const presence = fieldPresence(node, def, key.values, () => def.valueType, path);
       const fields: Record<string, FieldShape> = {};
       const inner = withoutUndefined(value);
@@ -635,7 +633,7 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
     }
     if (loose) {
       return opaqueShape(
-        'looseRecord: ключи вне схемы ключа проходят без проверки значения',
+        'looseRecord: keys outside the key schema pass without a value check',
         { kind: 'record', key: { kind: 'string' }, value: { kind: 'unknown' } },
         { kind: 'record', key, value },
       );
@@ -647,10 +645,13 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
     const left = canonicalShape(visit(def.left, path));
     const right = canonicalShape(visit(def.right, path));
     if (left.kind !== 'object' || right.kind !== 'object') {
-      return fail(path, 'пересечение не двух объектов: форма на проводе не выводится однозначно');
+      return fail(
+        path,
+        'an intersection of something other than two objects: the wire shape cannot be derived unambiguously',
+      );
     }
     if (left.unknownKeys === 'reject' || right.unknownKeys === 'reject') {
-      return fail(path, 'пересечение со строгим объектом отвергает поля второй части');
+      return fail(path, 'an intersection with a strict object rejects the fields of the second part');
     }
     const fields: Record<string, FieldShape> = {};
     let lossy = false;
@@ -665,10 +666,10 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
         if (twin !== undefined && stableJson(twin.shape) !== stableJson(field.shape)) {
           return fail(
             path === '' ? name : `${path}.${name}`,
-            'поле в обеих частях пересечения с разной формой',
+            'a field in both parts of the intersection with a different shape',
           );
         }
-        // Поле одной части — лишнее для другой: при её catchall оно обязано пройти и его.
+        // A field of one part is extra for the other: with its catchall it must pass that too.
         const otherRest = restOf(other);
         if (
           twin === undefined &&
@@ -679,7 +680,7 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
           lossy = true;
         }
         const optional = field.optional && (twin?.optional ?? true);
-        // Явное undefined пересечение принимает, только если его принимают обе части.
+        // The intersection accepts an explicit undefined only if both parts accept it.
         const takes = (side: FieldShape | undefined): boolean =>
           side === undefined || side.optional || side.undefinedAccepted === true;
         setOwn(fields, name, {
@@ -703,14 +704,14 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
             unknownKeys: 'keep',
             rest: lossy ? { kind: 'unknown' } : (typed[0] ?? { kind: 'unknown' }),
           };
-    return lossy ? opaqueShape('пересечение объектов с catchall', merged) : merged;
+    return lossy ? opaqueShape('an intersection of objects with catchall', merged) : merged;
   };
 
   /**
-   * Значение по умолчанию JSON-строкой, если оно постоянно: читается дважды
-   * (у функции-умолчания вроде \`() => randomUUID()\` значения разные). Функция
-   * или значение без записи в JSON — \`undefined\`: совпадение копий тогда не
-   * доказывает одинаковый выход.
+   * The default value as a JSON string if it is constant: it is read twice
+   * (a default function like \`() => randomUUID()\` gives different values). A function
+   * or a value without a JSON form is \`undefined\`: a match of the copies then does not
+   * prove the same output.
    */
   const defaultOf = (def: Def): string | undefined => {
     try {
@@ -723,11 +724,11 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
   };
 
   /**
-   * Сколько членов кортеж требует на ДЕЛЕ: разбор массивов из `undefined`
-   * длиной 0, 1, … — первая длина без отклонения в корне (длина короче
-   * требуемой). Принимает ли член `undefined` и может ли он отсутствовать —
-   * разное: `z.tuple([z.unknown()])` в zod 4.6 отвергает `[]`. Не удалось
-   * узнать — `undefined` (длина — по необязательным последним членам).
+   * How many members a tuple requires IN PRACTICE: parsing arrays of `undefined`
+   * of length 0, 1, …: the first length without an issue at the root (a length shorter than
+   * required). Whether a member accepts `undefined` and whether it may be absent are
+   * different things: `z.tuple([z.unknown()])` in zod 4.6 rejects `[]`. If it could not be
+   * learned, `undefined` (the length follows the optional trailing members).
    */
   const tupleRequired = (node: unknown, def: Def, length: number): number | undefined => {
     const probe = withoutChecks(node, def);
@@ -736,8 +737,8 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
       if (outcome.kind === 'async' || outcome.kind === 'threw') {
         return undefined;
       }
-      // Отклонение члена, которого во входе НЕТ, или корня — длина короче требуемой; член, которому
-      // досталось undefined, отклонён за значение, а не за длину.
+      // An issue for a member that is ABSENT from the input, or at the root, means a length shorter than required; a member that
+      // got undefined is rejected for its value, not for the length.
       if (
         outcome.kind === 'value' ||
         outcome.issues.every((issue) => issue.head !== undefined && Number(issue.head) < count)
@@ -748,7 +749,7 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
     return undefined;
   };
 
-  /** Выход схемы равен её входу: простой вид без приведения, преобразования и overwrite. */
+  /** The schema output equals its input: a simple kind without coercion, transformation or overwrite. */
   const preserves = (node: unknown): boolean => {
     const def = (node as { _zod?: { def?: Def } } | null)?._zod?.def;
     if (def === undefined || def.coerce === true) {
@@ -778,14 +779,14 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
     }
   };
 
-  /** Ограничения входа и выхода `pipe` над одним значением: складываются, если вид один и простой. */
+  /** Input and output constraints of `pipe` over one value: they add up if the kind is the same and simple. */
   const piped = (input: Shape, output: Shape): Shape | null => {
     const a = canonicalShape(input);
     const b = canonicalShape(output);
     if (b.kind === 'unknown') {
       return a;
     }
-    // Вход «что угодно» без преобразования: приём — ровно выходной схемы.
+    // An "anything" input without a transformation: acceptance is exactly the output schema's.
     if (a.kind === 'unknown') {
       return b;
     }
@@ -801,7 +802,7 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
         ...(maxLength === Number.POSITIVE_INFINITY ? {} : { maxLength }),
         patterns: [...(a.patterns ?? []), ...(b.patterns ?? [])],
         formats: [...(a.formats ?? []), ...(b.formats ?? [])],
-        // Один zod — одна единица длины: кодовые точки у любой стороны значат их у обеих.
+        // One zod means one length unit: code points on either side mean them on both.
         ...(a.codePoints === true || b.codePoints === true ? { codePoints: true as const } : {}),
       };
     }
@@ -828,7 +829,7 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
     return null;
   };
 
-  /** Граница приёма узла без его собственной непрозрачности. */
+  /** The acceptance bound of a node without its own opacity. */
   const bare = (shape: Shape): Shape =>
     shape.kind === 'opaque' && shape.exact === true ? shape.upper : shape;
 
@@ -838,20 +839,23 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
     }
     const input = visit(def.in, path);
     if (typeof def.transform === 'function') {
-      return opaqueShape('кодек (stringbool, codec): вход преобразуется перед выходной схемой', input);
+      return opaqueShape(
+        'a codec (stringbool, codec): the input is transformed before the output schema',
+        input,
+      );
     }
     if (defOf(def.out, path).type === 'transform') {
       return opaqueShape('transform', input);
     }
     const output = visit(def.out, path);
     if (canonicalShape(output).kind === 'unknown') {
-      // Выходная схема ничего не проверяет: приём — как у входа.
+      // The output schema checks nothing: acceptance is as for the input.
       return input;
     }
     if (!preserves(def.in)) {
-      // Выход видит преобразованный вход. Нормализация встроенная и выход описан целиком — поведение известно.
+      // The output sees the transformed input. The normalization is built-in and the output is fully described, so the behaviour is known.
       const known = determined(canonicalShape(input)) && determined(canonicalShape(output));
-      const reason = 'pipe: выходная схема видит преобразованный вход';
+      const reason = 'pipe: the output schema sees the transformed input';
       return known
         ? {
             kind: 'opaque',
@@ -866,7 +870,7 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
 
   const coerced = (shape: Shape, type: string): Shape => {
     const exact = canonicalShape(shape).kind === 'opaque' ? undefined : shape;
-    // Приведение встроенное: тип и проверки после него описаны целиком — два одинаковых узла ведут себя одинаково.
+    // The coercion is built-in: the type and the checks after it are fully described, so two identical nodes behave the same.
     const semantics =
       exact === undefined ? {} : { semantics: `coerce ${type} ${shapeKey(canonicalShape(exact))}` };
     if (type === 'date') {
@@ -883,10 +887,10 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
   };
 
   /**
-   * `z.json()` — ленивое объединение «строка | число | булево | null |
-   * массив себя | словарь себя». Рекурсия здесь — любое значение JSON, а не
-   * отказ: на проводе JSON это «что угодно, что пришло» (`undefined` поле не
-   * принимает — обязательность снимается поведением).
+   * `z.json()` is a lazy union "string | number | boolean | null |
+   * array of itself | record of itself". Recursion here is any JSON value, not
+   * a rejection: on the JSON wire it is "anything that arrived" (`undefined` is not accepted
+   * by the field: whether it is required is taken from the behaviour).
    */
   const jsonValue = (node: unknown, target: unknown): boolean => {
     const def = (target as { _zod?: { def?: Def } } | null)?._zod?.def;
@@ -896,10 +900,10 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
     const kinds = (def.options as unknown[]).map((option) => {
       const inner = (option as { _zod: { def: Def } })._zod.def;
       if (inner.type === 'array') {
-        return inner.element === node ? 'array' : 'другое';
+        return inner.element === node ? 'array' : 'other';
       }
       if (inner.type === 'record') {
-        return inner.valueType === node ? 'record' : 'другое';
+        return inner.valueType === node ? 'record' : 'other';
       }
       return inner.type;
     });
@@ -972,22 +976,22 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
         );
       }
       case 'union': {
-        // Размеченное объединение, которое zod не может построить (метка через lazy, pipe…), бросает на ЛЮБОМ разборе.
+        // A discriminated union that zod cannot build (a tag through lazy, pipe…) throws on ANY parse.
         if (typeof def.discriminator === 'string') {
           const probe = validateStandard(node, {});
           if (probe.kind === 'threw') {
             return fail(
               path,
-              `размеченное объединение бросает на каждом разборе: ${describeThrown(probe.error)}`,
+              `the discriminated union throws on every parse: ${describeThrown(probe.error)}`,
             );
           }
         }
         const options = (def.options as unknown[]).map((option, index) => visit(option, `${path}|${index}`));
         const union: Shape = { kind: 'union', options };
-        // xor отвергает значение, подошедшее под два варианта: равен объединению, только если варианты не пересекаются.
+        // xor rejects a value matching two variants: it equals the union only if the variants do not overlap.
         const exclusive =
           def.inclusive === false && !optionsDisjoint(options.map((option) => canonicalShape(option)))
-            ? opaqueShape('xor: варианты пересекаются', union)
+            ? opaqueShape('xor: the variants overlap', union)
             : union;
         return plainChecks(exclusive, def);
       }
@@ -1000,7 +1004,7 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
         );
       case 'default':
       case 'prefault': {
-        // Приём — как у optional; выход — подставленное значение: зеркалу важно, какое.
+        // Acceptance is as for optional; the output is the substituted value: the mirror cares which one.
         const accepted: Shape = {
           kind: 'union',
           options: [visit(def.innerType, path), { kind: 'undefined' }],
@@ -1008,7 +1012,7 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
         const value = defaultOf(def);
         return plainChecks(
           exactShape(
-            value === undefined ? `${def.type}: функция` : `${def.type} ${value}`,
+            value === undefined ? `${def.type}: function` : `${def.type} ${value}`,
             accepted,
             value === undefined ? undefined : `${def.type} ${value}`,
           ),
@@ -1026,7 +1030,7 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
       case 'catch':
         return plainChecks(
           opaqueShape(
-            'catch: значение вне схемы молча заменяется запасным',
+            'catch: a value outside the schema is silently replaced by the fallback',
             { kind: 'unknown' },
             visit(def.innerType, path),
           ),
@@ -1036,25 +1040,25 @@ export function shapeFromZod(schema: unknown, contract = 'контракт'): Sh
         return opaqueShape('transform', { kind: 'unknown' });
       case 'lazy': {
         if (typeof def.getter !== 'function') {
-          return fail(path, 'lazy без функции-геттера');
+          return fail(path, 'lazy without a getter function');
         }
         const target = (def.getter as () => unknown)();
         return jsonValue(node, target) ? { kind: 'unknown' } : visit(target, path);
       }
       default:
-        return fail(path, `вид схемы «${def.type}» не имеет формы на проводе`);
+        return fail(path, `schema kind "${def.type}" has no wire shape`);
     }
   };
 
   const visit = (node: unknown, path: string): Shape => {
     const def = defOf(node, path);
     if (active.has(node)) {
-      return fail(path, 'рекурсивная схема: снимок рекурсии не поддерживается');
+      return fail(path, 'a recursive schema: a snapshot of recursion is not supported');
     }
     if (depth >= CONTRACT_FORMAT.MAX_SHAPE_DEPTH) {
       return fail(
         path,
-        `схема глубже ${CONTRACT_FORMAT.MAX_SHAPE_DEPTH} уровней (рекурсия через lazy, который каждый раз строит новую схему?)`,
+        `schema deeper than ${CONTRACT_FORMAT.MAX_SHAPE_DEPTH} levels (recursion through a lazy that builds a new schema every time?)`,
       );
     }
     active.add(node);

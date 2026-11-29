@@ -1,6 +1,6 @@
 import type { WireValue } from '../types/wire-value.type';
 
-/** Значение на проводе для текста находки: `"scan-tasks"`, `90000`, `` `lock:${0}` `` (1 арг.). */
+/** A wire value for a finding text: `"scan-tasks"`, `90000`, `` `lock:${0}` `` (1 arg.). */
 export function describeWireValue(value: WireValue): string {
   switch (value.type) {
     case 'string':
@@ -11,6 +11,6 @@ export function describeWireValue(value: WireValue): string {
     case 'null':
       return 'null';
     case 'template':
-      return `\`${value.value}\` (${value.arity} арг.)`;
+      return `\`${value.value}\` (${value.arity} arg.)`;
   }
 }

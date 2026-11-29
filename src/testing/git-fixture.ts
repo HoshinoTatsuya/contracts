@@ -3,8 +3,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
 /**
- * Временный git-репозиторий для спек: без глобального конфига автора, без
- * подписи коммитов и без запроса пароля — одинаково на любой машине и в CI.
+ * A temporary git repository for specs: without the global author config, without
+ * commit signing and without a password prompt: the same on any machine and in CI.
  */
 export const gitFixture = {
   init(dir: string): void {
@@ -26,7 +26,7 @@ export const gitFixture = {
       { cwd: dir, encoding: 'utf8', env: { ...process.env, GIT_TERMINAL_PROMPT: '0' }, timeout: 30_000 },
     ).trim();
   },
-  /** Записать файлы и закоммитить; вернуть полный хэш коммита. */
+  /** Write the files and commit; return the full commit hash. */
   commit(dir: string, files: Readonly<Record<string, string>>, message: string): string {
     for (const [path, content] of Object.entries(files)) {
       mkdirSync(dirname(join(dir, path)), { recursive: true });

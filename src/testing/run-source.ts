@@ -2,14 +2,14 @@ import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 
 /**
- * Скрипт в ОТДЕЛЬНОМ процессе node против ИСХОДНИКА пакета (TypeScript
- * транспилируется на лету), а не собранного dist: правка исходника иначе не
- * проверялась бы ничем до сборки. Нужен там, где исход — судьба процесса:
- * необработанное отклонение Promise роняет процесс с кодом 1, хотя вызывающий
- * поймал ошибку, — внутри процесса jest этого не видно.
+ * A script in a SEPARATE node process against the package SOURCE (TypeScript
+ * is transpiled on the fly), not the built dist: otherwise a source edit would not be
+ * checked by anything before the build. Needed where the outcome is the fate of the process:
+ * an unhandled Promise rejection crashes the process with code 1 even though the caller
+ * caught the error; inside the jest process this is not visible.
  *
- * В скрипте доступны `lib` (корень пакета) и `z` (zod пакета). Потолок —
- * 30 с: зависание падает тестом, а не держит прогон.
+ * The script has `lib` (the package root) and `z` (the package zod). The ceiling is
+ * 30 s: a hang fails as a test instead of holding the run.
  */
 export function runSource(script: string): {
   readonly status: number | null;

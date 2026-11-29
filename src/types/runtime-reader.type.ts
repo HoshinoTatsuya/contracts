@@ -1,8 +1,8 @@
 /**
- * То, что гейту нужно от своего контракта на рантайме: имя, поле версии и
- * чтение. Любой `defineContract(...)` подходит как есть — с любыми типами
- * входа и выхода (класс `Contract` с параметрами `<unknown, never, unknown>`
- * не принимал контракт с конкретным входом: `write` возвращает вход).
+ * What the gate needs from our own contract at runtime: the name, the version field and
+ * reading. Any `defineContract(...)` fits as is, with any input and output
+ * types (the `Contract` class with the parameters `<unknown, never, unknown>`
+ * did not accept a contract with a concrete input: `write` returns the input).
  */
 export interface RuntimeReader {
   readonly name: string;

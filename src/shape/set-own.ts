@@ -1,8 +1,8 @@
 /**
- * Собственное перечислимое свойство словаря — присваиванием, которое не
- * трогает прототип. `target[key] = value` с ключом `__proto__` подменил бы
- * прототип объекта вместо записи поля: поле пропало бы из снимка, а в payload
- * пришедший `__proto__` стал бы прототипом результата чтения.
+ * An own enumerable property of a dictionary, by an assignment that does not
+ * touch the prototype. `target[key] = value` with the key `__proto__` would replace
+ * the object prototype instead of writing a field: the field would disappear from the snapshot, and in a payload
+ * the received `__proto__` would become the prototype of the read result.
  */
 export function setOwn<T>(target: Record<string, T>, key: string, value: T): void {
   Object.defineProperty(target, key, { value, enumerable: true, writable: true, configurable: true });

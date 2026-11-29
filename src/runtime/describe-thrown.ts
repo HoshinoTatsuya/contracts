@@ -1,13 +1,13 @@
 /**
- * Брошенное (или любое чужое) значение строкой для текста отказа, которая сама
- * не бросает. `named` — у ошибки «Имя: сообщение» (`SyntaxError: Unexpected
- * token`, а не `[object Object]`), `message` — только сообщение; остальное —
- * как `String(value)`.
+ * A thrown (or any foreign) value as a string for a rejection text that does not
+ * throw itself. `named`: for an error "Name: message" (`SyntaxError: Unexpected
+ * token`, not `[object Object]`), `message`: only the message; the rest is
+ * like `String(value)`.
  *
- * `String()` на значении без прототипа (`Object.create(null)`), с бросающим
- * `toString` / `Symbol.toPrimitive`, как и бросающий геттер `message`, бросает
- * — в ветке, которая разбирает отказ, исходная причина подменилась бы этим
- * исключением. Тогда — `message`, если это строка, иначе тег объекта
+ * `String()` on a value without a prototype (`Object.create(null)`), with a throwing
+ * `toString` / `Symbol.toPrimitive`, as well as a throwing `message` getter, throws,
+ * and in the branch that handles the rejection the original reason would be replaced by that
+ * exception. Then it is `message` if that is a string, otherwise the object tag
  * (`[object Object]`).
  */
 export function describeThrown(error: unknown, form: 'named' | 'message' = 'named'): string {
@@ -29,8 +29,8 @@ export function describeThrown(error: unknown, form: 'named' | 'message' = 'name
     try {
       return Object.prototype.toString.call(error);
     } catch {
-      // Отозванный Proxy бросает даже на теге объекта.
-      return '[значение без текста]';
+      // A revoked Proxy throws even on the object tag.
+      return '[value without text]';
     }
   }
 }

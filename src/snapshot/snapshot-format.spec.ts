@@ -12,13 +12,13 @@ import { parseSnapshot } from './parse-snapshot';
 import { serializeSnapshot } from './serialize-snapshot';
 
 /**
- * Формат снимка и то, что в нём обязано держаться: незнакомое — отказ, а не
- * молчаливый пропуск; обязательность поля — та, что у установленного zod на
- * деле, а не выведенная из внутренних флагов, которые меняются от минора к
- * минору.
+ * The snapshot format and what must hold in it: the unfamiliar is a rejection, not
+ * a silent skip; whether a field is required follows the installed zod in
+ * practice, not derived from internal flags that change from minor to
+ * minor.
  */
-describe('формат снимка', () => {
-  it('незнакомый ключ узла формы — отказ: новая семантика не пропускается молча', () => {
+describe('snapshot format', () => {
+  it('an unfamiliar shape node key is a rejection: new semantics is not skipped silently', () => {
     expect(() =>
       assertShape({ kind: 'union', options: [{ kind: 'string' }], exclusive: true }, 'peer', ''),
     ).toThrow(SnapshotFormatError);
@@ -27,16 +27,16 @@ describe('формат снимка', () => {
     );
   });
 
-  it('шаблон, который не литерал или не компилируется, — отказ при разборе, а не падение сверки', () => {
+  it('a pattern that is not a literal or does not compile is a rejection at parsing, not a comparison crash', () => {
     expect(() => assertShape({ kind: 'string', patterns: ['/(/'] }, 'peer', '')).toThrow(SnapshotFormatError);
   });
 
-  it('снимок прежнего формата — отказ с указанием, что пересобрать', () => {
+  it('a snapshot of the former format is a rejection saying what to rebuild', () => {
     const text = JSON.stringify({ format: 'contracts-snapshot/1', contracts: {} });
-    expect(() => parseSnapshot(text, 'peer')).toThrow(/пересобер/);
+    expect(() => parseSnapshot(text, 'peer')).toThrow(/rebuild/);
   });
 
-  it('снимок своей стороны переживает собственный разбор', () => {
+  it('our side snapshot survives its own parsing', () => {
     const contract = defineContract({
       name: 'c',
       version: '1.0.0',
@@ -47,7 +47,7 @@ describe('формат снимка', () => {
   });
 });
 
-describe('обязательность поля — как у установленного zod', () => {
+describe('whether a field is required follows the installed zod', () => {
   const CASES: ReadonlyArray<readonly [string, z.ZodType]> = [
     ['optional', z.string().optional()],
     ['default', z.string().default('x')],
@@ -55,37 +55,40 @@ describe('обязательность поля — как у установле
     ['nullish', z.string().nullish()],
     ['coerce.string', z.coerce.string()],
     ['coerce.number', z.coerce.number()],
-    ['preprocess с подстановкой', z.preprocess((value) => value ?? 'd', z.string())],
-    ['preprocess без подстановки', z.preprocess((value) => value, z.string())],
-    ['union с undefined', z.union([z.string(), z.undefined()])],
+    ['preprocess with a substitution', z.preprocess((value) => value ?? 'd', z.string())],
+    ['preprocess without a substitution', z.preprocess((value) => value, z.string())],
+    ['union with undefined', z.union([z.string(), z.undefined()])],
     ['unknown', z.unknown()],
     ['undefined', z.undefined()],
-    ['optional + pipe в обязательное', z.string().optional().pipe(z.string())],
+    ['optional + pipe into a required one', z.string().optional().pipe(z.string())],
     ['exactOptional', z.string().exactOptional()],
   ];
-  it.each(CASES)('%s: optional в снимке ⇔ zod принимает объект без поля', (_name, schema) => {
-    const shape = shapeFromZod(z.object({ a: schema })) as unknown as {
-      fields: { a: { optional: boolean } };
-    };
-    expect(shape.fields.a.optional).toBe(z.object({ a: schema }).safeParse({}).success);
-  });
+  it.each(CASES)(
+    '%s: optional in the snapshot ⇔ zod accepts an object without the field',
+    (_name, schema) => {
+      const shape = shapeFromZod(z.object({ a: schema })) as unknown as {
+        fields: { a: { optional: boolean } };
+      };
+      expect(shape.fields.a.optional).toBe(z.object({ a: schema }).safeParse({}).success);
+    },
+  );
 });
 
-describe('проверка образца по снимку', () => {
-  it('шаблон проверяется с его флагами: /^a$/i принимает «A»', () => {
+describe('checking an example against the snapshot', () => {
+  it('a pattern is checked with its flags: /^a$/i accepts "A"', () => {
     expect(validateAgainstShape('A', shapeFromZod(z.string().regex(/^a$/i)))).toEqual([]);
     expect(validateAgainstShape('A', shapeFromZod(z.string().regex(/^a$/)))).not.toEqual([]);
   });
 
-  it('поле constructor, которого в образце нет, — «нет обязательного поля»', () => {
+  it('a constructor field absent from the example gives "a required field is missing"', () => {
     expect(validateAgainstShape({}, shapeFromZod(z.object({ constructor: z.string() })))).toEqual([
-      { path: 'constructor', message: 'нет обязательного поля' },
+      { path: 'constructor', message: 'a required field is missing' },
     ]);
   });
 });
 
-describe('формат строки в снимке', () => {
-  it('встроенный формат — с выражением, которым его проверяет установленный zod (у миноров оно разное)', () => {
+describe('a string format in the snapshot', () => {
+  it('a built-in format comes with the expression the installed zod checks it with (it differs between minors)', () => {
     const literal = (pattern: RegExp): string => JSON.stringify(`/${pattern.source}/${pattern.flags}`);
     const email = (z.email() as unknown as { _zod: { def: { pattern: RegExp } } })._zod.def.pattern;
     expect(shapeFromZod(z.email())).toEqual({
@@ -99,7 +102,7 @@ describe('формат строки в снимке', () => {
     });
   });
 
-  it('своё выражение и формат, которого zod не знает, — выражение в записи', () => {
+  it('a custom expression and a format zod does not know: the expression is in the record', () => {
     const custom = shapeFromZod(z.email({ pattern: z.regexes.html5Email })) as {
       formats?: readonly string[];
     };
@@ -111,19 +114,19 @@ describe('формат строки в снимке', () => {
   });
 });
 
-describe('глубина схемы', () => {
-  it('схема глубже потолка — отказ контракта с путём, а не переполнение стека', () => {
+describe('schema depth', () => {
+  it('a schema deeper than the ceiling is a contract rejection with a path, not a stack overflow', () => {
     let deep: z.ZodType = z.string();
     for (let level = 0; level < 300; level += 1) {
       deep = z.object({ n: deep });
     }
     expect(() => shapeFromZod(deep)).toThrow(ContractDefinitionError);
-    expect(() => shapeFromZod(deep)).toThrow('глубже 256');
+    expect(() => shapeFromZod(deep)).toThrow('deeper than 256');
   });
 });
 
-describe('значения на проводе', () => {
-  it('два пути в одну запись — отказ, а не молча затёртое значение', () => {
+describe('wire values', () => {
+  it('two paths into one record are a rejection, not a silently overwritten value', () => {
     expect(() => wireFromValues({ 'a.b': 'x', a: { b: 'y' } })).toThrow('a.b');
   });
 });

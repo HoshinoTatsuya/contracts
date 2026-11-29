@@ -1,9 +1,9 @@
 /**
- * Поколение формата по тегу документа: `contracts-snapshot/2` → 2, если база
- * тега (`contracts-snapshot`) та же, что у `canonical`. Документы, записанные
- * до 0.4.0, несут тот же тег с префиксом пространства имён
- * (`<scope>-contracts-snapshot/2`): формат у них тот же, и они читаются.
- * Чужая база, не строка, пустой или неверный префикс — `undefined`.
+ * The format generation by the document tag: `contracts-snapshot/2` → 2 if the base
+ * of the tag (`contracts-snapshot`) is the same as that of `canonical`. Documents written
+ * before 0.4.0 carry the same tag with a namespace prefix
+ * (`<scope>-contracts-snapshot/2`): their format is the same, and they are read.
+ * A foreign base, a non-string, an empty or wrong prefix gives `undefined`.
  */
 export function formatGeneration(format: unknown, canonical: string): number | undefined {
   if (typeof format !== 'string') {

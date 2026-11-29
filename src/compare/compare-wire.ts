@@ -7,12 +7,12 @@ import type { WireValue } from '../types/wire-value.type';
 import { describeWireValue } from '../wire/describe-wire-value';
 
 /**
- * Значения на проводе двух сторон (или двух версий одной). Разошедшееся
- * значение — всегда нарушение: ключ под другим именем не читается, очередь
- * под другим именем не разбирается. Значение, которое есть у другой стороны
- * и пропало здесь, — нарушение (она им пользуется); новое значение, которого
- * другая сторона ещё не знает, — в режиме `compatible` замечание, в `aligned`
- * и `mirror` — нарушение.
+ * Wire values of two sides (or two versions of one). A diverged
+ * value is always a violation: a key under another name is not read, a queue
+ * under another name is not consumed. A value that exists on the other side
+ * and disappeared here is a violation (the other side uses it); a new value that
+ * the other side does not know yet is a note in `compatible` mode, a violation in `aligned`
+ * and `mirror`.
  */
 export function compareWire(
   mine: Readonly<Record<string, WireValue>>,
@@ -23,14 +23,14 @@ export function compareWire(
     readonly labels?: readonly [string, string];
   },
 ): CompareOutcome {
-  const [here, there] = options.labels ?? ['здесь', 'у другой стороны'];
+  const [here, there] = options.labels ?? ['here', 'on the other side'];
   const violations: Finding[] = [];
   const notes: Finding[] = [];
   const finding = (code: Finding['code'], path: string, message: string): Finding => ({
     contract: options.contract,
     code,
     path: `wire:${path}`,
-    message: `wire «${path}»: ${message}`,
+    message: `wire "${path}": ${message}`,
   });
   for (const path of [...new Set([...Object.keys(mine), ...Object.keys(peer)])].sort()) {
     const own = Object.hasOwn(mine, path) ? mine[path] : undefined;
@@ -50,14 +50,14 @@ export function compareWire(
         finding(
           FINDING_CODE.wireConstantMissing,
           path,
-          `есть ${there} (${describeWireValue(theirs)}), нет ${here}`,
+          `exists ${there} (${describeWireValue(theirs)}), not ${here}`,
         ),
       );
     } else if (own !== undefined) {
       const unknown = finding(
         FINDING_CODE.wireConstantUnknown,
         path,
-        `есть ${here} (${describeWireValue(own)}), нет ${there}`,
+        `exists ${here} (${describeWireValue(own)}), not ${there}`,
       );
       (options.mode === 'compatible' ? notes : violations).push(unknown);
     }

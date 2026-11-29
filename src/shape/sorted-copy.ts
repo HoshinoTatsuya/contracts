@@ -1,16 +1,16 @@
 /**
- * Копия значения JSON с ключами объектов по алфавиту на всех уровнях; порядок
- * массивов сохраняется. Основа детерминированного снимка: порядок объявления
- * полей в схеме на снимок не влияет. Поле `undefined` и отсутствующее поле —
- * одна запись (как в JSON), `-0` и `0` — тоже; цикл — `TypeError`.
+ * A copy of a JSON value with object keys in alphabetical order at all levels; the order of
+ * arrays is kept. The basis of a deterministic snapshot: the declaration order
+ * of fields in the schema does not affect the snapshot. An `undefined` field and an absent field are
+ * one record (as in JSON), so are `-0` and `0`; a cycle is a `TypeError`.
  */
 export function sortedCopy(value: unknown, ancestors: readonly object[] = []): unknown {
   if (typeof value !== 'object' || value === null) {
     return value;
   }
   if (ancestors.includes(value)) {
-    // Циклическую структуру JSON не записать: отказ с понятным текстом, а не переполнение стека.
-    throw new TypeError('циклическая ссылка: значение не записать в JSON');
+    // A circular structure cannot be written as JSON: a rejection with a clear text, not a stack overflow.
+    throw new TypeError('a circular reference: the value cannot be written as JSON');
   }
   const chain = [...ancestors, value];
   if (Array.isArray(value)) {

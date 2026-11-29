@@ -6,17 +6,17 @@ import { runSource } from '../testing/run-source';
 import { defineContract } from './define-contract';
 
 /**
- * Рантайм контракта: что уходит на провод и что бывает, когда схема бросает.
+ * The contract runtime: what goes on the wire and what happens when the schema throws.
  *
- * - Исключение схемы (`JSON.parse` в `transform`, `new URL` в `refine`,
- *   дискриминатор через `lazy`) zod превращает в ОТКЛОНЁННЫЙ Promise из
- *   `~standard.validate`. Он обязан получить обработчик: иначе процесс падает
- *   с кодом 1, хотя вызывающий поймал отказ. Поэтому — отдельный процесс и его
- *   код выхода, а не исход внутри jest.
- * - `write()` проверяет то, что реально уйдёт по JSON (экземпляр класса,
- *   `toJSON`, `transform`, меняющий длину), и сверяет поля с ФОРМОЙ контракта,
- *   а не с выходом разбора (вариант-подмножество объединения, `transform`,
- *   убирающий ключ, — не «поля вне контракта»).
+ * - A schema exception (`JSON.parse` in `transform`, `new URL` in `refine`,
+ *   a discriminator through `lazy`) is turned by zod into a REJECTED Promise from
+ *   `~standard.validate`. It must get a handler: otherwise the process crashes
+ *   with code 1 even though the caller caught the rejection. Hence a separate process and its
+ *   exit code, not an outcome inside jest.
+ * - `write()` checks what actually goes over JSON (a class instance,
+ *   `toJSON`, a `transform` that changes the length), and compares the fields with the contract SHAPE,
+ *   not with the parse output (a subset variant of a union, a `transform`
+ *   removing a key are not "fields outside the contract").
  */
 const errorOf = (action: () => unknown): Error => {
   try {
@@ -24,10 +24,10 @@ const errorOf = (action: () => unknown): Error => {
   } catch (error) {
     return error as Error;
   }
-  throw new Error('ожидался отказ');
+  throw new Error('a rejection was expected');
 };
 
-describe('исключение схемы не роняет процесс (отдельный процесс, код выхода)', () => {
+describe('a schema exception does not crash the process (a separate process, the exit code)', () => {
   const survives = (body: string): { readonly status: number | null; readonly out: string } => {
     const run = runSource(`
 let out = [];
@@ -38,18 +38,18 @@ setTimeout(() => out.push('alive'), 50);
     return { status: run.status, out: `${run.stdout}${run.stderr}` };
   };
 
-  it('read: transform бросил на payload — ContractPayloadError с причиной, процесс жив', () => {
+  it('read: transform threw on the payload: ContractPayloadError with the reason, the process is alive', () => {
     const run = survives(`
 const R = lib.defineContract({ name: 'evt', version: '1.0.0', schema: z.object({ data: z.string().transform((s) => JSON.parse(s)) }) });
 try { R.read({ contractVersion: '1.0.0', data: '{bad' }); out.push('read ok?!'); }
-catch (e) { out.push(e.name + '|' + (e.cause && e.cause.name) + '|' + /исключение/.test(e.message)); }
+catch (e) { out.push(e.name + '|' + (e.cause && e.cause.name) + '|' + /exception/.test(e.message)); }
 `);
     expect(run.out).toContain('ContractPayloadError|SyntaxError|true');
     expect(run.out).toContain('alive');
     expect(run.status).toBe(0);
   });
 
-  it('write: refine бросил (new URL) — ContractPayloadError, процесс жив', () => {
+  it('write: refine threw (new URL): ContractPayloadError, the process is alive', () => {
     const run = survives(`
 const W = lib.defineContract({ name: 'w', version: '1.0.0', schema: z.object({ url: z.string().refine((s) => new URL(s).protocol === 'https:') }) });
 try { W.write({ url: 'not a url' }); out.push('write ok?!'); }
@@ -60,7 +60,7 @@ catch (e) { out.push(e.name + '|' + (e.cause && e.cause.name)); }
     expect(run.status).toBe(0);
   });
 
-  it('defineContract: образец, на котором схема бросает, — ContractDefinitionError, процесс жив', () => {
+  it('defineContract: an example on which the schema throws: ContractDefinitionError, the process is alive', () => {
     const run = survives(`
 try {
   lib.defineContract({ name: 'e', version: '1.0.0', schema: z.object({ data: z.string().transform((s) => JSON.parse(s)) }), examples: [{ data: '{bad' }] });
@@ -72,7 +72,7 @@ try {
     expect(run.status).toBe(0);
   });
 
-  it('гейт runtime: схема читателя бросает на образце писателя — находка example-rejected, процесс жив', () => {
+  it('runtime gate: the reader schema throws on a writer example: an example-rejected finding, the process is alive', () => {
     const run = survives(`
 const nodeFs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
 const dir = nodeFs.mkdtempSync(path.join(os.tmpdir(), 'contracts-throw-'));
@@ -86,13 +86,13 @@ for (const c of checks) { try { c.run(); out.push('PASS ' + c.name); } catch (e)
 nodeFs.rmSync(dir, { recursive: true, force: true });
 `);
     expect(run.out).toContain(
-      'FAIL p: совместимость (compatible): нарушений вне известных расхождений нет :: true',
+      'FAIL p: compatibility (compatible): no violations outside the known divergences :: true',
     );
     expect(run.out).toContain('alive');
     expect(run.status).toBe(0);
   });
 
-  it('дискриминатор через lazy (zod бросает на каждом разборе) — отказ чтения, процесс жив', () => {
+  it('a discriminator through lazy (zod throws on every parse): a read rejection, the process is alive', () => {
     const run = survives(`
 let R;
 try {
@@ -101,13 +101,13 @@ try {
 } catch (e) { out.push('definition ' + e.name); }
 if (R) { try { R.read({ k: 'q' }); out.push('read ok'); } catch (e) { out.push('read ' + e.name); } }
 `);
-    // Такой читатель не разбирает ничего: отказ при объявлении, а не «совместимо» в снимке.
+    // Such a reader parses nothing: a rejection at declaration, not "compatible" in the snapshot.
     expect(run.out).toContain('definition ContractDefinitionError');
     expect(run.out).toContain('alive');
     expect(run.status).toBe(0);
   });
 
-  it('снимок формы: поле, бросающее на undefined, — обязательное, процесс жив', () => {
+  it('shape snapshot: a field throwing on undefined is required, the process is alive', () => {
     const run = survives(`
 const shape = lib.shapeFromZod(z.object({ a: z.unknown().transform(() => { throw new Error('x'); }), b: z.string().optional() }));
 out.push(JSON.stringify([shape.fields.a.optional, shape.fields.b.optional]));
@@ -117,7 +117,7 @@ out.push(JSON.stringify([shape.fields.a.optional, shape.fields.b.optional]));
     expect(run.status).toBe(0);
   });
 
-  it('асинхронная схема — по-прежнему ContractDefinitionError, а не «отклонение payload»', () => {
+  it('an asynchronous schema is still a ContractDefinitionError, not "a payload issue"', () => {
     const contract = defineContract({
       name: 'a',
       version: '1.0.0',
@@ -128,7 +128,7 @@ out.push(JSON.stringify([shape.fields.a.optional, shape.fields.b.optional]));
   });
 });
 
-describe('write: на провод — то, что уйдёт по JSON, и поля сверяются с формой контракта', () => {
+describe('write: what goes on the wire is what goes over JSON, and the fields are compared with the contract shape', () => {
   const W = defineContract({
     name: 'c',
     version: '1.0.0',
@@ -151,7 +151,7 @@ describe('write: на провод — то, что уйдёт по JSON, и п�
   const pathsOf = (action: () => unknown): string[] =>
     (errorOf(action) as ContractPayloadError).issues.map((issue) => issue.path);
 
-  it('экземпляр класса в корне и внутри, toJSON — отказ по полю, которое уйдёт на провод', () => {
+  it('a class instance at the root and inside, toJSON: a rejection by the field that will go on the wire', () => {
     expect(pathsOf(() => W.write(new Dto() as never))).toEqual(['secret']);
     expect(pathsOf(() => W.write({ a: 1, n: new Inner() } as never))).toEqual(['n.token']);
     expect(pathsOf(() => W.write({ a: 1, n: new Weird() } as never))).toEqual(['n.injected']);
@@ -160,7 +160,7 @@ describe('write: на провод — то, что уйдёт по JSON, и п�
     ).toEqual(['n.z']);
   });
 
-  it('возвращает JSON-копию: экземпляр класса без лишнего — простой объект с версией', () => {
+  it('returns a JSON copy: a class instance without extras becomes a plain object with the version', () => {
     class Clean {
       public a = 2;
     }
@@ -169,7 +169,7 @@ describe('write: на провод — то, что уйдёт по JSON, и п�
     expect(wire).toEqual({ a: 2, contractVersion: '1.0.0' });
   });
 
-  it('transform массива, меняющий длину, не прячет лишние поля', () => {
+  it('an array transform changing the length does not hide extra fields', () => {
     const contract = defineContract({
       name: 't',
       version: '1.0.0',
@@ -184,7 +184,7 @@ describe('write: на провод — то, что уйдёт по JSON, и п�
     expect(contract.write({ items: [{ x: 'a' }, { x: 'b' }] })).toEqual({ items: [{ x: 'a' }, { x: 'b' }] });
   });
 
-  it('форма о полях не говорит (preprocess в корне) — сверка с выходом; несопоставимое — отказ «не доказано»', () => {
+  it('the shape says nothing about fields (preprocess at the root): comparison with the output; incomparable is a "not proven" rejection', () => {
     const plain = defineContract({
       name: 'p',
       version: '1.0.0',
@@ -203,24 +203,22 @@ describe('write: на провод — то, что уйдёт по JSON, и п�
       ),
     });
     const error = errorOf(() => reshaped.write(['x'] as never)) as ContractPayloadError;
-    expect(error.issues.map((issue) => [issue.path, /не доказано/.test(issue.message)])).toEqual([
-      ['', true],
-    ]);
+    expect(error.issues.map((issue) => [issue.path, /not proven/.test(issue.message)])).toEqual([['', true]]);
   });
 
-  it('после JSON схема обязана принять то же: Date под z.date() и bigint — отказ, а не тихая порча', () => {
+  it('after JSON the schema must accept the same: Date under z.date() and bigint are a rejection, not silent corruption', () => {
     const dated = defineContract({ name: 'd', version: '1.0.0', schema: z.object({ at: z.date() }) });
     const error = errorOf(() => dated.write({ at: new Date(0) })) as ContractPayloadError;
-    expect(error.issues.map((issue) => [issue.path, /после JSON/.test(issue.message)])).toEqual([
+    expect(error.issues.map((issue) => [issue.path, /after JSON/.test(issue.message)])).toEqual([
       ['at', true],
     ]);
     const big = defineContract({ name: 'b', version: '1.0.0', schema: z.object({ n: z.bigint() }) });
     expect((errorOf(() => big.write({ n: 1n })) as ContractPayloadError).issues[0]?.message).toMatch(
-      /не переносится JSON/,
+      /is not carried by JSON/,
     );
   });
 
-  it('вариант-подмножество объединения и transform, убирающий ключ, — не «поля вне контракта»', () => {
+  it('a subset variant of a union and a transform removing a key are not "fields outside the contract"', () => {
     const union = defineContract({
       name: 'u',
       version: '1.0.0',
@@ -244,7 +242,7 @@ describe('write: на провод — то, что уйдёт по JSON, и п�
     expect(dropped.write({ a: 'x', legacy: 'y' })).toEqual({ a: 'x', legacy: 'y' });
   });
 
-  it('вариант выбирается с учётом формата: поле, которое принимает только вариант-«пустой объект», — вне контракта', () => {
+  it('the variant is chosen taking the format into account: a field accepted only by the "empty object" variant is outside the contract', () => {
     const contract = defineContract({
       name: 'f',
       version: '1.0.0',
@@ -258,8 +256,8 @@ describe('write: на провод — то, что уйдёт по JSON, и п�
   });
 });
 
-describe('read: неизвестное — то, чего не объявляет форма, а не то, что переименовал transform', () => {
-  it('поле, прочитанное и переименованное transform, — не сигнал наблюдателя и не возвращается при keep', () => {
+describe('read: unknown is what the shape does not declare, not what transform renamed', () => {
+  it('a field read and renamed by transform is not an observer signal and is not returned with keep', () => {
     const seen: string[][] = [];
     const schema = z.object({ a: z.number() }).transform(({ a }) => ({ b: a }));
     const strip = defineContract({
@@ -288,8 +286,8 @@ describe('read: неизвестное — то, чего не объявляе�
   });
 });
 
-describe('образцы: не переживший JSON — отказ с этой причиной', () => {
-  it('bigint и undefined в массиве', () => {
+describe('examples: one that did not survive JSON is a rejection with this reason', () => {
+  it('bigint and undefined in an array', () => {
     expect(
       errorOf(() =>
         defineContract({
@@ -299,7 +297,7 @@ describe('образцы: не переживший JSON — отказ с эт�
           examples: [{ n: 1n }],
         }),
       ).message,
-    ).toMatch(/examples\[0\].*не переживает JSON/);
+    ).toMatch(/examples\[0\].*does not survive JSON/);
     expect(
       errorOf(() =>
         defineContract({
@@ -309,10 +307,10 @@ describe('образцы: не переживший JSON — отказ с эт�
           examples: [{ a: ['x', undefined] }],
         }),
       ).message,
-    ).toMatch(/examples\[0\].*не переживает JSON/);
+    ).toMatch(/examples\[0\].*does not survive JSON/);
   });
 
-  it('образец с полем вне формы — отказ (write() его бы не выпустил)', () => {
+  it('an example with a field outside the shape is a rejection (write() would not let it out)', () => {
     expect(
       errorOf(() =>
         defineContract({
@@ -322,6 +320,6 @@ describe('образцы: не переживший JSON — отказ с эт�
           examples: [{ a: 1, z: 2 }],
         }),
       ).message,
-    ).toMatch(/examples\[0\].*z — поле вне контракта/);
+    ).toMatch(/examples\[0\].*z: a field outside the contract/);
   });
 });

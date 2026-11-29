@@ -1,10 +1,10 @@
 import { describeThrown } from './describe-thrown';
 
 /**
- * Значение из payload или образца для текста отклонения: JSON, а число —
- * как есть (NaN и бесконечность JSON показал бы как null). Сериализация сама
- * бросает на BigInt внутри, цикле, бросающем `toJSON` или геттере — тогда
- * отклонение не подменяется исключением: текст строит `describeThrown`.
+ * A value from a payload or an example for an issue text: JSON, and a number
+ * as is (JSON would show NaN and infinity as null). Serialization itself
+ * throws on a BigInt inside, a cycle, a throwing `toJSON` or getter; then
+ * the issue is not replaced by an exception: the text is built by `describeThrown`.
  */
 export function shownValue(value: unknown): string {
   if (typeof value === 'number' || typeof value === 'bigint') {

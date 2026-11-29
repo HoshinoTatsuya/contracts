@@ -18,17 +18,17 @@ import { runSource } from '../testing/run-source';
 import { gateChecks } from './gate-checks';
 
 /**
- * Гейт и источники снимка на краях: подпуть `./jest` вне jest, переписывание
- * снимка в CI, потолок времени на ВСЮ добычу снимка, хэш в верхнем регистре,
- * экспорт `ZodLike`.
+ * The gate and the snapshot sources at the edges: the `./jest` subpath outside jest, rewriting
+ * the snapshot in CI, the time ceiling for the WHOLE snapshot retrieval, an uppercase hash,
+ * the `ZodLike` export.
  */
 const root = mkdtempSync(join(tmpdir(), 'contracts-gate-edges-'));
 afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-describe('подпуть ./jest вне jest (vitest, node:test)', () => {
-  it('импорт не бросает, проверки регистрируются своими describe/it', () => {
+describe('the ./jest subpath outside jest (vitest, node:test)', () => {
+  it('the import does not throw, the checks are registered by custom describe/it', () => {
     const run = runSource(`
 const gate = require(${JSON.stringify(join(__dirname, 'index.ts'))});
 const names = [];
@@ -40,15 +40,15 @@ process.stdout.write(JSON.stringify(names));
 `);
     expect(run.status).toBe(0);
     expect(JSON.parse(run.stdout)).toEqual([
-      'describe контракты',
-      'it снимок совпадает с закоммиченным (x.json)',
-      'it выборка не выродилась: контрактов не меньше 1',
+      'describe contracts',
+      'it the snapshot matches the committed one (x.json)',
+      'it the sample did not degenerate: at least 1 contract(s)',
     ]);
   });
 });
 
-describe('гейт runtime: чтение, вернувшее Promise', () => {
-  it('отклонение образца, а не молчаливое «прочитано»', () => {
+describe('runtime gate: a read that returned a Promise', () => {
+  it('an example rejection, not a silent "read"', () => {
     const writer = defineContract({
       name: 'p',
       version: '1.0.0',
@@ -62,7 +62,7 @@ describe('гейт runtime: чтение, вернувшее Promise', () => {
     const asyncReader = {
       name: 'p',
       versionField: 'contractVersion',
-      read: () => Promise.reject(new Error('асинхронно')),
+      read: () => Promise.reject(new Error('asynchronously')),
     };
     const { checks } = gateChecks({
       root,
@@ -72,14 +72,14 @@ describe('гейт runtime: чтение, вернувшее Promise', () => {
       runtime: [asyncReader],
       peers: [{ name: 'w', source: { kind: 'file', path: 'promise-peer.json' } }],
     });
-    const violations = checks.find((check) => check.name.includes('нарушений вне известных')) as {
+    const violations = checks.find((check) => check.name.includes('no violations outside the known')) as {
       run: () => void;
     };
-    expect(() => violations.run()).toThrow(/example-rejected examples\[0\].*read вернул Promise/s);
+    expect(() => violations.run()).toThrow(/example-rejected examples\[0\].*read returned a Promise/s);
   });
 });
 
-describe('CONTRACTS_UPDATE=1 в CI', () => {
+describe('CONTRACTS_UPDATE=1 in CI', () => {
   const contract = defineContract({ name: 'c', version: '1.0.0', schema: z.object({ a: z.string() }) });
   const snapshot = () => createSnapshot({ writes: [contract] });
   const committedCheck = () =>
@@ -108,13 +108,13 @@ describe('CONTRACTS_UPDATE=1 в CI', () => {
     }
   };
 
-  it('в CI — отказ, а не переписанный и тут же совпавший снимок', () => {
+  it('in CI a rejection, not a snapshot rewritten and immediately matched', () => {
     withEnv({ CONTRACTS_UPDATE: '1', CI: 'true' }, () => {
-      expect(() => committedCheck().run()).toThrow(/CONTRACTS_UPDATE=1 в CI/);
+      expect(() => committedCheck().run()).toThrow(/CONTRACTS_UPDATE=1 in CI/);
     });
   });
 
-  it('контроль: локально (CI нет или CI=false) переписывает', () => {
+  it('control: locally (no CI or CI=false) it rewrites', () => {
     for (const ci of [undefined, 'false', '0']) {
       rmSync(join(root, 'ci.snapshot.json'), { force: true });
       withEnv({ CONTRACTS_UPDATE: '1', CI: ci }, () => {
@@ -125,11 +125,11 @@ describe('CONTRACTS_UPDATE=1 в CI', () => {
   });
 });
 
-describe('потолок времени — на всю добычу снимка, а не на каждый вызов git', () => {
-  it('каждый вызов git получает остаток; исчерпан — отказ до следующего вызова', () => {
+describe('the time ceiling is for the whole snapshot retrieval, not for every git call', () => {
+  it('every git call gets the remainder; when it is exhausted, a rejection before the next call', () => {
     const calls: Array<{ readonly args: readonly string[]; readonly timeout: unknown }> = [];
     let clock = 1_000_000;
-    // Работа сама двигает часы: каждый вызов git «занимает» 600 мс.
+    // The work moves the clock itself: every git call "takes" 600 ms.
     const now = jest.spyOn(Date, 'now').mockImplementation(() => clock);
     const spawn = jest.spyOn(childProcess, 'spawnSync').mockImplementation(((
       _command: string,
@@ -159,18 +159,18 @@ describe('потолок времени — на всю добычу снимк�
       spawn.mockRestore();
       now.mockRestore();
     }
-    // init — весь бюджет, fetch — остаток 400 мс, show не вызывается: бюджет исчерпан.
+    // init takes the whole budget, fetch the remaining 400 ms, show is not called: the budget is exhausted.
     expect(calls.map((call) => [call.args[0], call.timeout])).toEqual([
       ['init', 1000],
       ['fetch', 400],
     ]);
     expect(error).toBeInstanceOf(PeerSnapshotUnavailableError);
-    expect(String((error as Error).message)).toMatch(/потолок времени 1000 мс/);
+    expect(String((error as Error).message)).toMatch(/the time ceiling of 1000 ms/);
   });
 });
 
-describe('запись о развёрнутой ревизии: хэш в верхнем регистре — тот же коммит', () => {
-  it('recordDeployed и readDeployedRecord приводят к нижнему регистру', () => {
+describe('deployed revision record: an uppercase hash is the same commit', () => {
+  it('recordDeployed and readDeployedRecord lower-case it', () => {
     const upper = 'ABCDEF0123456789ABCDEF0123456789ABCDEF01';
     const file = join(root, 'rec.json');
     expect(recordDeployed(file, { peer: 'p', ref: upper, snapshotPath: 's.json' }).ref).toBe(
@@ -195,12 +195,12 @@ describe('запись о развёрнутой ревизии: хэш в ве�
         snapshotPath: 's.json',
       }),
     );
-    expect(() => readDeployedRecord(file)).toThrow('не полный хэш');
+    expect(() => readDeployedRecord(file)).toThrow('is not a full commit hash');
   });
 });
 
-describe('ZodLike экспортирован из корня', () => {
-  it('обёртку над defineContract можно типизировать без Contract<O, I, W>', () => {
+describe('ZodLike is exported from the root', () => {
+  it('a wrapper around defineContract can be typed without Contract<O, I, W>', () => {
     const wrap = <S extends ZodLike>(schema: S) => defineContract({ name: 'w', version: '1.0.0', schema });
     expect(wrap(z.object({ a: z.string() })).name).toBe('w');
     expect(serializeSnapshot(createSnapshot({ writes: [wrap(z.object({ a: z.string() }))] }))).toContain(
@@ -209,7 +209,7 @@ describe('ZodLike экспортирован из корня', () => {
   });
 });
 
-describe('fetch по хэшу коммита, который не вершина ветки (локальный bare-репозиторий, file://)', () => {
+describe('fetch by a commit hash that is not a branch tip (a local bare repository, file://)', () => {
   const peerSnapshot = (version: string): string =>
     serializeSnapshot(
       createSnapshot({
@@ -244,14 +244,14 @@ describe('fetch по хэшу коммита, который не вершина
     }
   };
 
-  it('протокол v2 отдаёт достижимый коммит по хэшу — снимок той ревизии', () => {
+  it('protocol v2 serves a reachable commit by hash: the snapshot of that revision', () => {
     const document = withProtocol(undefined, () =>
       loadPeerSnapshot({ kind: 'clone', url, ref: old, path: 'c.json' }, { timeoutMs: 30_000 }),
     );
     expect(document.contracts.c?.version).toBe('1.0.0');
   });
 
-  it('протокол v0 без uploadpack.allowReachableSHA1InWant — «не проверено», а не чужая ревизия', () => {
+  it('protocol v0 without uploadpack.allowReachableSHA1InWant: "not checked", not a foreign revision', () => {
     expect(() =>
       withProtocol('0', () =>
         loadPeerSnapshot({ kind: 'clone', url, ref: old, path: 'c.json' }, { timeoutMs: 30_000 }),
@@ -259,7 +259,7 @@ describe('fetch по хэшу коммита, который не вершина
     ).toThrow(PeerSnapshotUnavailableError);
   });
 
-  it('протокол v0 с uploadpack.allowReachableSHA1InWant=true — снимок той ревизии', () => {
+  it('protocol v0 with uploadpack.allowReachableSHA1InWant=true: the snapshot of that revision', () => {
     childProcess.execFileSync('git', ['-C', bare, 'config', 'uploadpack.allowReachableSHA1InWant', 'true']);
     try {
       const document = withProtocol('0', () =>

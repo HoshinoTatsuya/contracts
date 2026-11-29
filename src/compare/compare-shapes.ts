@@ -20,32 +20,32 @@ import type { Shape } from '../types/shape.type';
 import type { ShapeOf } from '../types/shape-of.type';
 
 /**
- * Совместимость по НАПРАВЛЕНИЮ: всё, что вправе послать писатель, читатель
- * обязан принять и понять так же. Провод — JSON.
+ * Compatibility by DIRECTION: everything the writer may send, the reader
+ * must accept and understand the same way. The wire is JSON.
  *
- * Три исхода, а не два:
+ * Three outcomes, not two:
  *
- * - нарушение — то, что читатель отвергнет или поймёт неверно: поле, которое
- *   он требует, а писатель не кладёт или вправе опустить; поле, которое
- *   строгий читатель отвергнет; несовместимый вид; строка на проводе, которой
- *   читатель не знает; ограничение читателя строже писателя; значение, которое
- *   JSON не переносит (`Date`, `bigint`, `undefined` в массиве);
- * - «не доказано» — читатель с семантикой вне формы (`opaque`: `coerce`,
- *   `transform`, `refine`, `catch`…), если писатель не укладывается в то, что
- *   читатель принимает наверняка; писатель, пропускающий поля вне формы
- *   (`extraFields`), против читателя, который их проверит;
- * - совместимо — доказано.
+ * - a violation is what the reader will reject or misunderstand: a field that
+ *   it requires and the writer does not put or may omit; a field that
+ *   a strict reader will reject; an incompatible kind; a wire string that
+ *   the reader does not know; a reader constraint stricter than the writer's; a value that
+ *   JSON does not carry (`Date`, `bigint`, `undefined` in an array);
+ * - "not proven" is a reader with semantics outside the shape (`opaque`: `coerce`,
+ *   `transform`, `refine`, `catch`…), if the writer does not fit into what
+ *   the reader surely accepts; a writer that passes fields outside the shape
+ *   (`extraFields`) against a reader that will check them;
+ * - compatible means proven.
  *
- * Поле, которое писатель кладёт, а читатель не знает и молча выбрасывает, и
- * необязательное поле читателя, которого писатель не кладёт, — в режиме
- * `compatible` замечания (так и выглядит раздельная выкатка), в режиме
- * `aligned` — нарушения: стороны на одной версии обязаны знать одни и те же
- * поля, в том числе объявленно открытый писатель (`looseObject`, `catchall`)
- * против читателя, выбрасывающего лишнее.
+ * A field that the writer puts and the reader does not know and silently drops, and
+ * an optional reader field that the writer does not put, are notes in
+ * `compatible` mode (that is what a separate rollout looks like) and violations in
+ * `aligned` mode: sides on the same version must know the same
+ * fields, including a declared open writer (`looseObject`, `catchall`)
+ * against a reader that drops the extra.
  *
- * `sameSource` — сверка двух версий ОДНОЙ стороны (`checkEvolution`):
- * одинаковый непрозрачный узел на одном пути — замечание, а не «не доказано»
- * (функцию снимок не видит, но и форма вокруг неё не менялась).
+ * `sameSource` compares two versions of ONE side (`checkEvolution`):
+ * the same opaque node at the same path is a note, not "not proven"
+ * (the snapshot does not see the function, but the shape around it did not change either).
  */
 export function compareShapes(
   writerShape: Shape,
@@ -86,28 +86,32 @@ export function compareShapes(
     unproven: outcomes.flatMap((outcome) => outcome.unproven),
     notes: outcomes.flatMap((outcome) => outcome.notes),
   });
-  /** Нарушение в `aligned`, замечание в `compatible`. */
+  /** A violation in `aligned`, a note in `compatible`. */
   const strictInAligned = (code: FindingCode, path: string, message: string): Outcome =>
     mode === 'aligned' ? fail(code, path, message) : note(code, path, message);
   const clean = (outcome: Outcome): boolean =>
     outcome.violations.length === 0 && outcome.unproven.length === 0;
   const tolerable = (outcome: Outcome): boolean => outcome.violations.length === 0;
   const join = (path: string, name: string): string => (path === '' ? name : `${path}.${name}`);
-  const where = (path: string): string => (path === '' ? 'корень' : `«${path}»`);
+  const where = (path: string): string => (path === '' ? 'root' : `"${path}"`);
   const typeChanged = (writer: Shape, reader: Shape, path: string): Outcome =>
     fail(
       FINDING_CODE.typeChanged,
       path,
-      `${where(path)}: писатель шлёт ${describeShape(writer)}, читатель ждёт ${describeShape(reader)}`,
+      `${where(path)}: the writer sends ${describeShape(writer)}, the reader expects ${describeShape(reader)}`,
     );
   const narrowed = (path: string, detail: string): Outcome =>
-    fail(FINDING_CODE.constraintNarrowed, path, `${where(path)}: читатель строже писателя — ${detail}`);
+    fail(
+      FINDING_CODE.constraintNarrowed,
+      path,
+      `${where(path)}: the reader is stricter than the writer: ${detail}`,
+    );
   const extraPolicy =
     extraFields === 'kept'
-      ? "писатель пересылает поля вне формы (unknownFields: 'keep')"
-      : 'писатель — тип TypeScript: поля вне формы ничто не отвергает';
+      ? "the writer forwards fields outside the shape (unknownFields: 'keep')"
+      : 'the writer is a TypeScript type: nothing rejects fields outside the shape';
 
-  /** Литерал шаблона из снимка — с его флагами; шаблон, который не разобрать, ничего не принимает. */
+  /** A pattern literal from the snapshot, with its flags; a pattern that cannot be parsed accepts nothing. */
   const literalAccepts = (literal: string, value: string): boolean => regexOf(literal)?.test(value) ?? false;
   const templateAccepts = (pattern: string, value: string): boolean => {
     try {
@@ -117,7 +121,7 @@ export function compareShapes(
     }
   };
 
-  /** Длина строки так, как её считает читатель: кодовыми точками (zod 4.6+) или единицами UTF-16. */
+  /** String length as the reader counts it: in code points (zod 4.6+) or in UTF-16 units. */
   const lengthFor = (reader: ShapeOf<'string'>, value: string): number =>
     reader.codePoints === true ? [...value].length : value.length;
   const stringAccepts = (reader: ShapeOf<'string'>, value: string): boolean =>
@@ -139,13 +143,13 @@ export function compareShapes(
   const numbers = (writer: ShapeOf<'number'>, reader: ShapeOf<'number'>, path: string): Outcome => {
     const problems: string[] = [];
     if (reader.integer === true && writer.integer !== true) {
-      problems.push('только целые, писатель вправе слать дробные');
+      problems.push('integers only, the writer may send fractions');
     }
     const [writerLow, writerLowExclusive] = lowerBound(writer);
     const [readerLow, readerLowExclusive] = lowerBound(reader);
     if (readerLow > writerLow || (readerLow === writerLow && readerLowExclusive && !writerLowExclusive)) {
       problems.push(
-        `нижняя граница ${readerLowExclusive ? '>' : '≥'} ${readerLow}, у писателя ${Number.isFinite(writerLow) ? writerLow : 'без границы'}`,
+        `lower bound ${readerLowExclusive ? '>' : '≥'} ${readerLow}, the writer has ${Number.isFinite(writerLow) ? writerLow : 'no bound'}`,
       );
     }
     const [writerHigh, writerHighExclusive] = upperBound(writer);
@@ -155,19 +159,19 @@ export function compareShapes(
       (readerHigh === writerHigh && readerHighExclusive && !writerHighExclusive)
     ) {
       problems.push(
-        `верхняя граница ${readerHighExclusive ? '<' : '≤'} ${readerHigh}, у писателя ${Number.isFinite(writerHigh) ? writerHigh : 'без границы'}`,
+        `upper bound ${readerHighExclusive ? '<' : '≤'} ${readerHigh}, the writer has ${Number.isFinite(writerHigh) ? writerHigh : 'no bound'}`,
       );
     }
     if (
       reader.multipleOf !== undefined &&
       (writer.multipleOf === undefined || !isMultiple(writer.multipleOf, reader.multipleOf))
     ) {
-      problems.push(`кратность ${reader.multipleOf}`);
+      problems.push(`multiple of ${reader.multipleOf}`);
     }
     return problems.length === 0 ? ok() : narrowed(path, problems.join('; '));
   };
 
-  /** Формат записью `имя{параметры}` → имя и параметры без того, чем он проверяется (выражение, версия zod). */
+  /** A format written as `name{parameters}` → the name and the parameters without what checks it (an expression, the zod version). */
   const formatParts = (format: string): { readonly name: string; readonly rule: string } => {
     const brace = format.indexOf('{');
     if (brace < 0) {
@@ -185,13 +189,16 @@ export function compareShapes(
     }
   };
 
-  /** Date писателя по JSON — строка `toISOString()`: 24 знака, с годом вне 0000–9999 — 27 (`+010000-…`). */
+  /** A writer Date over JSON is a `toISOString()` string: 24 characters, with a year outside 0000–9999 it is 27 (`+010000-…`). */
   const DATE_ON_WIRE = 'toISOString';
-  /** Что из форм строки читателя гарантированно принимает любую строку `toISOString()`. */
+  /** Which of the reader string forms is guaranteed to accept any `toISOString()` string. */
   const dateStrings = (reader: ShapeOf<'string'>, path: string): Outcome => {
     const [low, high] = [reader.minLength ?? 0, reader.maxLength ?? Number.POSITIVE_INFINITY];
     if (low > 27 || high < 24) {
-      return narrowed(path, `длина ${low}–${high}, а Date писателя едет строкой toISOString из 24–27 знаков`);
+      return narrowed(
+        path,
+        `length ${low}–${high}, but the writer Date travels as a toISOString string of 24–27 characters`,
+      );
     }
     const formats = (reader.formats ?? []).filter((format) => format !== DATE_ON_WIRE);
     if (low <= 24 && high >= 27 && formats.length === 0 && (reader.patterns ?? []).length === 0) {
@@ -199,11 +206,11 @@ export function compareShapes(
     }
     return unproven(
       path,
-      `${where(path)}: Date писателя едет строкой toISOString (с годом вне 0000–9999 — расширенный год «+010000-…»), а читатель проверяет ${[
+      `${where(path)}: the writer Date travels as a toISOString string (with a year outside 0000–9999 it is the extended year "+010000-…"), but the reader checks ${[
         ...formats,
         ...(reader.patterns ?? []),
-        ...(low > 24 || high < 27 ? [`длину ${low}–${high}`] : []),
-      ].join(', ')} — снимок не доказывает, что примет каждую дату`,
+        ...(low > 24 || high < 27 ? [`length ${low}–${high}`] : []),
+      ].join(', ')}: the snapshot does not prove that it will accept every date`,
     );
   };
 
@@ -213,7 +220,7 @@ export function compareShapes(
     }
     const problems: string[] = [];
     const doubts: string[] = [];
-    // Единицы длины сторон могут различаться: кодовая точка — одна или две единицы UTF-16.
+    // The length units of the sides may differ: a code point is one or two UTF-16 units.
     const writerUnits = writer.codePoints !== true;
     const readerUnits = reader.codePoints !== true;
     const writerMin = writer.minLength ?? 0;
@@ -224,25 +231,27 @@ export function compareShapes(
     const unitNote =
       writerUnits === readerUnits
         ? ''
-        : ` (длину писатель считает ${writerUnits ? 'единицами UTF-16' : 'кодовыми точками'}, читатель — ${readerUnits ? 'единицами UTF-16' : 'кодовыми точками'})`;
+        : ` (the writer counts length in ${writerUnits ? 'UTF-16 units' : 'code points'}, the reader in ${readerUnits ? 'UTF-16 units' : 'code points'})`;
     if ((reader.minLength ?? 0) > guaranteedMin) {
-      problems.push(`длина не меньше ${reader.minLength}, у писателя ${writer.minLength ?? 0}${unitNote}`);
+      problems.push(
+        `length at least ${reader.minLength}, the writer has ${writer.minLength ?? 0}${unitNote}`,
+      );
     }
     if ((reader.maxLength ?? Number.POSITIVE_INFINITY) < guaranteedMax) {
       problems.push(
-        `длина не больше ${reader.maxLength}, у писателя ${writer.maxLength ?? 'без потолка'}${unitNote}`,
+        `length at most ${reader.maxLength}, the writer has ${writer.maxLength ?? 'no ceiling'}${unitNote}`,
       );
     }
     for (const pattern of reader.patterns ?? []) {
       if (!(writer.patterns ?? []).includes(pattern)) {
-        problems.push(`шаблон ${pattern}, которого нет у писателя`);
+        problems.push(`pattern ${pattern}, which the writer does not have`);
       }
     }
     for (const format of reader.formats ?? []) {
       if ((writer.formats ?? []).includes(format)) {
         continue;
       }
-      // «Строка, которую понимает new Date()» (нижняя граница coerce.date) — её дают datetime и date ISO.
+      // "A string that new Date() understands" (the lower bound of coerce.date) is given by datetime and ISO date.
       if (
         format === DATE_ON_WIRE &&
         (writer.formats ?? []).some((own) => ['datetime', 'date'].includes(formatParts(own).name))
@@ -255,10 +264,10 @@ export function compareShapes(
         return parts.name === wanted.name && parts.rule === wanted.rule;
       });
       if (twin === undefined) {
-        problems.push(`формат ${format}, которого нет у писателя`);
+        problems.push(`format ${format}, which the writer does not have`);
       } else {
         doubts.push(
-          `формат ${wanted.name} у сторон проверяется по-разному (${twin} против ${format}): разные версии zod?`,
+          `format ${wanted.name} is checked differently by the sides (${twin} vs ${format}): different zod versions?`,
         );
       }
     }
@@ -266,15 +275,15 @@ export function compareShapes(
       problems.length === 0 ? ok() : narrowed(path, problems.join('; ')),
       doubts.length === 0
         ? ok()
-        : unproven(path, `${where(path)}: ${doubts.join('; ')} — совместимость не доказана`),
+        : unproven(path, `${where(path)}: ${doubts.join('; ')}: compatibility is not proven`),
     ]);
   };
 
   /**
-   * Строки на проводе писателя против читателя-объединения — ПО ВАРИАНТАМ:
-   * строка принята, если её чисто принимает хоть один вариант; принята лишь
-   * вариантом без доказательства — «не доказано». Сверка одной строки с
-   * объединением целиком вернула бы сюда же — бесконечная петля.
+   * Writer wire strings against a union reader are checked PER VARIANT:
+   * a string is accepted if at least one variant cleanly accepts it; accepted only
+   * by a variant without proof is "not proven". Comparing one string with
+   * the whole union would come back here: an endless loop.
    */
   const enumAgainstUnion = (values: readonly string[], reader: ShapeOf<'union'>, path: string): Outcome => {
     const missing: string[] = [];
@@ -297,7 +306,7 @@ export function compareShapes(
         : fail(
             FINDING_CODE.wireValueUnknown,
             path,
-            `${where(path)}: читатель не знает строк на проводе ${missing.map((value) => `«${value}»`).join(', ')}`,
+            `${where(path)}: the reader does not know the wire strings ${missing.map((value) => `"${value}"`).join(', ')}`,
           ),
       ...doubtful,
     ]);
@@ -313,23 +322,23 @@ export function compareShapes(
     const similar = Object.keys(candidates).filter(
       (other) => !skip(other) && stableJson((candidates[other] as { shape: Shape }).shape) === target,
     );
-    return similar.length === 1 ? ` (похоже на переименование «${name}» ↔ «${similar[0]}»)` : '';
+    return similar.length === 1 ? ` (looks like a rename "${name}" ↔ "${similar[0]}")` : '';
   };
 
-  /** Поля вне формы, которые писатель пропускает по политике записи, против политики читателя. */
+  /** Fields outside the shape that the writer passes by its writer policy, against the reader policy. */
   const undeclaredExtras = (reader: ShapeOf<'object'>, path: string): Outcome => {
     const restPath = `${path}{*}`;
     if (reader.unknownKeys === 'reject') {
       return fail(
         FINDING_CODE.openToStrict,
         restPath,
-        `${where(path)}: ${extraPolicy}, строгий читатель отвергнет сообщение с ними`,
+        `${where(path)}: ${extraPolicy}, a strict reader will reject a message with them`,
       );
     }
     if (reader.unknownKeys === 'keep' && (reader.rest ?? { kind: 'unknown' }).kind !== 'unknown') {
       return unproven(
         restPath,
-        `${where(path)}: ${extraPolicy}, а читатель проверяет лишние поля как ${describeShape(reader.rest as Shape)}`,
+        `${where(path)}: ${extraPolicy}, but the reader checks extra fields as ${describeShape(reader.rest as Shape)}`,
       );
     }
     return ok();
@@ -349,7 +358,7 @@ export function compareShapes(
             fail(
               FINDING_CODE.fieldRejected,
               fieldPath,
-              `${where(fieldPath)}: писатель кладёт поле, которого строгий читатель не знает, — сообщение будет отвергнуто${hint}`,
+              `${where(fieldPath)}: the writer puts a field that the strict reader does not know; the message will be rejected${hint}`,
             ),
           );
         } else if (reader.unknownKeys === 'keep') {
@@ -359,7 +368,7 @@ export function compareShapes(
             strictInAligned(
               FINDING_CODE.fieldUnread,
               fieldPath,
-              `${where(fieldPath)}: писатель кладёт поле, которого читатель не знает, — оно будет молча выброшено${hint}`,
+              `${where(fieldPath)}: the writer puts a field that the reader does not know; it will be silently dropped${hint}`,
             ),
           );
         }
@@ -371,8 +380,8 @@ export function compareShapes(
             FINDING_CODE.fieldMayBeMissing,
             fieldPath,
             field.optional
-              ? `${where(fieldPath)}: обязательно для читателя, а писатель вправе его опустить`
-              : `${where(fieldPath)}: обязательно для читателя, а писатель вправе положить undefined — по JSON поле пропадёт`,
+              ? `${where(fieldPath)}: required for the reader, but the writer may omit it`
+              : `${where(fieldPath)}: required for the reader, but the writer may put undefined; over JSON the field disappears`,
           ),
         );
       }
@@ -391,14 +400,14 @@ export function compareShapes(
           fail(
             FINDING_CODE.fieldRequiredMissing,
             fieldPath,
-            `${where(fieldPath)}: читатель требует поле, а писатель его не кладёт${hint}`,
+            `${where(fieldPath)}: the reader requires the field, but the writer does not put it${hint}`,
           ),
         );
         continue;
       }
-      // Объявленно открытый писатель вправе положить и это имя — со значением своего catchall;
-      // писатель, пропускающий поля вне формы, — с любым значением.
-      // Поле читателя «что угодно» примет любое значение — пришедшее из спреда или catchall тоже.
+      // A declared open writer may put this name too, with the value of its catchall;
+      // a writer passing fields outside the shape, with any value.
+      // A reader field of "anything" accepts any value, including one coming from a spread or catchall.
       const sent =
         field.shape.kind === 'unknown'
           ? ok()
@@ -407,7 +416,7 @@ export function compareShapes(
             : writer.unknownKeys === 'strip' && extraFields !== 'refused'
               ? unproven(
                   fieldPath,
-                  `${where(fieldPath)}: ${extraPolicy} — поле с этим именем может прийти с любым значением, читатель ждёт ${describeShape(field.shape)}`,
+                  `${where(fieldPath)}: ${extraPolicy}: a field with this name may come with any value, the reader expects ${describeShape(field.shape)}`,
                 )
               : ok();
       outcomes.push(
@@ -417,7 +426,7 @@ export function compareShapes(
               strictInAligned(
                 FINDING_CODE.fieldUnsent,
                 fieldPath,
-                `${where(fieldPath)}: читатель читает необязательное поле, а писатель его не кладёт${hint}`,
+                `${where(fieldPath)}: the reader reads an optional field, but the writer does not put it${hint}`,
               ),
             ])
           : sent,
@@ -430,7 +439,7 @@ export function compareShapes(
           fail(
             FINDING_CODE.openToStrict,
             restPath,
-            `${where(path)}: писатель вправе класть произвольные поля, строгий читатель отвергнет сообщение`,
+            `${where(path)}: the writer may put arbitrary fields, a strict reader will reject the message`,
           ),
         );
       } else if (reader.unknownKeys === 'keep') {
@@ -440,7 +449,7 @@ export function compareShapes(
           strictInAligned(
             FINDING_CODE.fieldUnread,
             restPath,
-            `${where(path)}: произвольные поля писателя читатель молча выбрасывает`,
+            `${where(path)}: the reader silently drops the writer's arbitrary fields`,
           ),
         );
       }
@@ -451,25 +460,25 @@ export function compareShapes(
   };
 
   /**
-   * Объект писателя против объединения читателя, в котором есть варианты-объекты.
+   * A writer object against a reader union that has object variants.
    *
-   * Метки — поля, у которых и у писателя, и у КАЖДОГО варианта-объекта
-   * читателя ровно одна строка. Вариант выбирается по ВСЕМ меткам сразу: поле
-   * с одной и той же строкой во всех вариантах ничего не отсекает, различает
-   * значение поля или сочетание значений. Выбор поэтому не зависит ни от
-   * порядка полей, ни от того, какая метка «первая».
+   * Tags are fields for which the writer and EVERY object variant of the
+   * reader have exactly one string. A variant is chosen by ALL tags at once: a field
+   * with the same string in all variants cuts nothing off; what distinguishes is
+   * the field value or a combination of values. So the choice depends neither on
+   * the field order nor on which tag is "first".
    *
-   * - подошёл ровно один вариант — сверка с ним (пути — внутри варианта);
-   * - не подошёл ни один — `wire-value-unknown` по каждой метке, строки
-   *   которой читатель не знает; знает каждую по отдельности, но не сочетание —
+   * - exactly one variant matched: compare with it (paths are inside the variant);
+   * - none matched: `wire-value-unknown` for every tag whose strings
+   *   the reader does not know; it knows each one separately but not the combination:
    *   `union-option-unmatched`;
-   * - метки варианты не различают (подошло несколько) — сверка формы: принят,
-   *   если хоть один вариант принимает форму писателя целиком (доказанно —
-   *   раньше, чем «не доказано»); иначе `union-option-unmatched` с причиной и
-   *   ближайшим вариантом в тексте, а не молча нарушения «ближайшего».
+   * - tags do not distinguish the variants (several matched): shape comparison: accepted
+   *   if at least one variant accepts the whole writer shape (proven
+   *   before "not proven"); otherwise `union-option-unmatched` with the reason and
+   *   the closest variant in the text, not silently the violations of "the closest one".
    *
-   * Вариант другого вида (словарь), принимающий форму писателя целиком, тоже
-   * принимает сообщение.
+   * A variant of another kind (a record) that accepts the whole writer shape also
+   * accepts the message.
    */
   const objectUnionReader = (
     writer: ShapeOf<'object'>,
@@ -477,8 +486,8 @@ export function compareShapes(
     reader: ShapeOf<'union'>,
     path: string,
   ): Outcome => {
-    // Метка — поле с одним значением: строкой (`enum` из одной) или литералом (`200`, `true`).
-    // Ключ различает вид, чтобы строка «200» и число 200 не совпали; в тексте — само значение.
+    // A tag is a field with one value: a string (an `enum` of one) or a literal (`200`, `true`).
+    // The key distinguishes the kind so that the string "200" and the number 200 do not match; the text shows the value itself.
     const tagOf = (shape: ShapeOf<'object'>, name: string): string | undefined => {
       const field = ownField(shape.fields, name);
       if (field === undefined) {
@@ -490,7 +499,7 @@ export function compareShapes(
       return field.shape.kind === 'literal' ? `l${String(field.shape.value)}` : undefined;
     };
     const label = (key: string | undefined): string => String(key).slice(1);
-    // Поле писателя с несколькими значениями метки (`'a' | 'b'`, `200 | 400`, `boolean`) — по варианту на значение.
+    // A writer field with several tag values (`'a' | 'b'`, `200 | 400`, `boolean`): one variant per value.
     const singles = (shape: Shape): Shape[] | undefined => {
       const one = (option: Shape): Shape[] =>
         option.kind === 'enum' ? option.values.map((value) => ({ kind: 'enum', values: [value] })) : [option];
@@ -566,7 +575,7 @@ export function compareShapes(
             fail(
               FINDING_CODE.wireValueUnknown,
               join(path, tag),
-              `${where(join(path, tag))}: читатель не знает варианта «${label(tagOf(writer, tag))}»`,
+              `${where(join(path, tag))}: the reader does not know the variant "${label(tagOf(writer, tag))}"`,
             ),
           ),
         );
@@ -574,7 +583,7 @@ export function compareShapes(
       return fail(
         FINDING_CODE.unionOptionUnmatched,
         path,
-        `${where(path)}: сочетание меток ${tags.map((tag) => `${tag}=«${label(tagOf(writer, tag))}»`).join(', ')} не совпадает ни с одним вариантом читателя, хотя каждую строку он знает`,
+        `${where(path)}: the tag combination ${tags.map((tag) => `${tag}="${label(tagOf(writer, tag))}"`).join(', ')} matches no reader variant, although it knows every string`,
       );
     }
     const tried = matching.map((option) => check(writer, option, path));
@@ -586,16 +595,16 @@ export function compareShapes(
     return fail(
       FINDING_CODE.unionOptionUnmatched,
       path,
-      `${where(path)}: метки ${tags.length === 0 ? '(их нет)' : tags.map((tag) => `«${tag}»`).join(', ')} не различают ${matching.length} вариантов читателя, а форму писателя целиком не принимает ни один; ближе всех вариант с нарушениями: ${closest.violations.map((item) => item.message).join('; ')}`,
+      `${where(path)}: tags ${tags.length === 0 ? '(none)' : tags.map((tag) => `"${tag}"`).join(', ')} do not distinguish ${matching.length} reader variants, and none accepts the whole writer shape; the closest is the variant with violations: ${closest.violations.map((item) => item.message).join('; ')}`,
     );
   };
 
   /**
-   * zod отдаёт ПЕРВЫЙ подошедший вариант объединения, а порядок вариантов
-   * снимок не хранит (каноническая запись их сортирует). Если сообщение
-   * принимает и вариант, который выбросит поля писателя, — именно он может
-   * оказаться первым: в `aligned` это «не доказано», в `compatible` —
-   * замечание `field-unread`.
+   * zod returns the FIRST matching union variant, and the snapshot does not store the order
+   * of variants (the canonical form sorts them). If the message
+   * is also accepted by a variant that will drop writer fields, that one may
+   * turn out to be first: in `aligned` this is "not proven", in `compatible`
+   * a `field-unread` note.
    */
   const firstMatch = (accepted: Outcome, tried: readonly Outcome[], path: string): Outcome => {
     if (!clean(accepted) || accepted.notes.some((item) => item.code === FINDING_CODE.fieldUnread)) {
@@ -613,9 +622,9 @@ export function compareShapes(
     }
     const lost = (mode === 'aligned' ? strips.violations : strips.notes)
       .filter((item) => item.code === FINDING_CODE.fieldUnread)
-      .map((item) => `«${item.path}»`)
+      .map((item) => `"${item.path}"`)
       .join(', ');
-    const message = `${where(path)}: zod отдаёт первый подошедший вариант, а порядок вариантов снимок не хранит — сообщение примет и вариант, который выбросит ${lost}`;
+    const message = `${where(path)}: zod returns the first matching variant, and the snapshot does not store the order of variants; the message will also be accepted by a variant that will drop ${lost}`;
     return merge([
       accepted,
       mode === 'aligned' ? unproven(path, message) : note(FINDING_CODE.fieldUnread, path, message),
@@ -650,14 +659,14 @@ export function compareShapes(
     return fail(
       FINDING_CODE.unionOptionUnmatched,
       path,
-      `${where(path)}: писатель шлёт ${describeShape(writer)}, ни один вариант читателя (${describeShape(reader)}) это не принимает`,
+      `${where(path)}: the writer sends ${describeShape(writer)}, no reader variant (${describeShape(reader)}) accepts it`,
     );
   };
 
   /**
-   * Читатель с семантикой вне формы. Писатель укладывается в принятое
-   * наверняка (`lower`) — доказано; выходит за надмножество (`upper`) —
-   * нарушение наверняка; иначе — «не доказано».
+   * A reader with semantics outside the shape. The writer fits into what is surely
+   * accepted (`lower`): proven; goes beyond the superset (`upper`):
+   * surely a violation; otherwise "not proven".
    */
   const opaqueReader = (writer: Shape, reader: ShapeOf<'opaque'>, path: string): Outcome => {
     if (reader.lower !== undefined) {
@@ -674,22 +683,22 @@ export function compareShapes(
       bound,
       unproven(
         path,
-        `${where(path)}: читатель — ${describeShape(reader)}: что он примет из «${describeShape(writer)}», форма не выражает${
-          reader.lower === undefined ? '' : ` (наверняка — ${describeShape(reader.lower)})`
-        }; совместимость не доказана`,
+        `${where(path)}: the reader is ${describeShape(reader)}: what it will accept of "${describeShape(writer)}" the shape does not express${
+          reader.lower === undefined ? '' : ` (surely: ${describeShape(reader.lower)})`
+        }; compatibility is not proven`,
       ),
     ]);
   };
 
   /**
-   * Значение свойства словаря или лишнего поля писателя на проводе: свойство со
-   * значением `undefined` JSON выбрасывает целиком — оно не приходит, а не
-   * приходит `undefined`.
+   * The value of a writer record property or extra field on the wire: a property with
+   * the value `undefined` is dropped by JSON entirely: it does not arrive, rather than
+   * arriving as `undefined`.
    */
   const propertyValue = (shape: Shape | undefined): Shape =>
     withoutUndefined(shape ?? { kind: 'unknown' }).shape;
 
-  /** Элемент массива или член кортежа писателя: `undefined` по JSON едет как `null`. */
+  /** A writer array element or tuple member: `undefined` travels over JSON as `null`. */
   const element = (writer: Shape, reader: Shape, path: string): Outcome => {
     const { shape: defined, hadUndefined } = withoutUndefined(writer);
     if (!hadUndefined) {
@@ -703,25 +712,25 @@ export function compareShapes(
         : fail(
             FINDING_CODE.jsonLossy,
             path,
-            `${where(path)}: писатель вправе положить undefined — по JSON оно едет как null, а читатель null не примет`,
+            `${where(path)}: the writer may put undefined; over JSON it travels as null, and the reader will not accept null`,
           ),
     ]);
   };
 
-  /** Длины, которые вправе прислать кортеж писателя: обязательные члены — снизу, хвост — без потолка. */
+  /** The lengths a writer tuple may send: required members from below, the rest without a ceiling. */
   const tupleLengths = (writer: ShapeOf<'tuple'>): readonly [number, number] => [
     tupleMinimum(writer),
     writer.rest === undefined ? writer.items.length : Number.POSITIVE_INFINITY,
   ];
 
-  // Предохранитель: петля в сверке (или форма глубже любой настоящей) — отказ с путём, а не переполнение стека.
+  // A safety fuse: a loop in the comparison (or a shape deeper than any real one) is a rejection with a path, not a stack overflow.
   let depth = 0;
   const check = (writer: Shape, reader: Shape, path: string): Outcome => {
     if (depth >= CONTRACT_FORMAT.MAX_COMPARE_DEPTH) {
       throw new ShapeComparisonError(
         contract,
         path,
-        `сверка форм ушла глубже ${CONTRACT_FORMAT.MAX_COMPARE_DEPTH} уровней — петля в сверке или форма глубже любой настоящей; «совместимо» не доказано`,
+        `shape comparison went deeper than ${CONTRACT_FORMAT.MAX_COMPARE_DEPTH} levels: a loop in the comparison or a shape deeper than any real one; "compatible" is not proven`,
       );
     }
     depth += 1;
@@ -736,7 +745,7 @@ export function compareShapes(
     if (writer.kind === 'never') {
       return ok();
     }
-    // Поведение описано целиком без функций пользователя и одинаково — одинаково и принимается.
+    // The behaviour is fully described without user functions and is the same, so it is accepted the same way.
     if (
       writer.kind === 'opaque' &&
       reader.kind === 'opaque' &&
@@ -755,7 +764,7 @@ export function compareShapes(
       return note(
         FINDING_CODE.notProven,
         path,
-        `${where(path)}: ${describeShape(reader)} — в обеих версиях одинаково; изменение самой функции снимок не видит`,
+        `${where(path)}: ${describeShape(reader)} is the same in both versions; the snapshot does not see a change of the function itself`,
       );
     }
     if (writer.kind === 'opaque') {
@@ -765,7 +774,7 @@ export function compareShapes(
       return ok();
     }
     if (reader.kind === 'opaque') {
-      // Узел меняет только выход (default, trim): приём ровно как у upper.
+      // The node changes only the output (default, trim): acceptance exactly as upper.
       return reader.exact === true ? check(writer, reader.upper, path) : opaqueReader(writer, reader, path);
     }
     if (writer.kind === 'union') {
@@ -775,12 +784,12 @@ export function compareShapes(
       return fail(
         FINDING_CODE.jsonLossy,
         path,
-        `${where(path)}: bigint не переживает JSON (JSON.stringify отказывает)`,
+        `${where(path)}: bigint does not survive JSON (JSON.stringify refuses)`,
       );
     }
-    // Объединение читателя разбирается по вариантам: против варианта z.date() — json-lossy, против строки — toISOString.
+    // A reader union is checked per variant: against a z.date() variant it is json-lossy, against a string it is toISOString.
     if (writer.kind === 'date' && reader.kind !== 'date' && reader.kind !== 'union') {
-      // По JSON дата едет строкой toISOString() — с годом вне 0000–9999 это расширенный год.
+      // Over JSON a date travels as a toISOString() string; with a year outside 0000–9999 it is the extended year.
       return check({ kind: 'string', formats: [DATE_ON_WIRE] }, reader, path);
     }
     if (reader.kind === 'union') {
@@ -790,14 +799,14 @@ export function compareShapes(
       return fail(
         FINDING_CODE.jsonLossy,
         path,
-        `${where(path)}: читатель ждёт Date, а по JSON дата едет строкой — z.date() её отвергнет (нужен z.coerce.date() или z.iso.datetime())`,
+        `${where(path)}: the reader expects Date, but over JSON a date travels as a string; z.date() will reject it (use z.coerce.date() or z.iso.datetime())`,
       );
     }
     if (writer.kind === 'unknown') {
       return fail(
         FINDING_CODE.typeChanged,
         path,
-        `${where(path)}: писатель не описывает тип (что угодно), читатель ждёт ${describeShape(reader)}`,
+        `${where(path)}: the writer does not describe the type (anything), the reader expects ${describeShape(reader)}`,
       );
     }
     switch (writer.kind) {
@@ -809,15 +818,18 @@ export function compareShapes(
             : fail(
                 FINDING_CODE.wireValueUnknown,
                 path,
-                `${where(path)}: читатель не знает строк на проводе ${missing.map((value) => `«${value}»`).join(', ')}`,
+                `${where(path)}: the reader does not know the wire strings ${missing.map((value) => `"${value}"`).join(', ')}`,
               );
         }
         if (reader.kind === 'string') {
           const rejected = writer.values.filter((value) => !stringAccepts(reader, value));
           if (rejected.length > 0) {
-            return narrowed(path, `не примет строки ${rejected.map((value) => `«${value}»`).join(', ')}`);
+            return narrowed(
+              path,
+              `will not accept the strings ${rejected.map((value) => `"${value}"`).join(', ')}`,
+            );
           }
-          // Формат, описанный только выражением, проверяется им; формат с функцией (версия zod) — нечем.
+          // A format described only by an expression is checked by it; a format with a function (the zod version) cannot be checked.
           const unchecked: string[] = [];
           const failing = new Set<string>();
           for (const format of reader.formats ?? []) {
@@ -835,13 +847,13 @@ export function compareShapes(
           if (failing.size > 0) {
             return narrowed(
               path,
-              `формат читателя не примет строки ${[...failing].map((value) => `«${value}»`).join(', ')}`,
+              `the reader format will not accept the strings ${[...failing].map((value) => `"${value}"`).join(', ')}`,
             );
           }
           return unchecked.length > 0
             ? unproven(
                 path,
-                `${where(path)}: читатель проверяет формат ${unchecked.join(', ')}, а строки писателя ${writer.values.map((value) => `«${value}»`).join(', ')} снимок по формату проверить не может`,
+                `${where(path)}: the reader checks the format ${unchecked.join(', ')}, and the snapshot cannot check the writer strings ${writer.values.map((value) => `"${value}"`).join(', ')} against the format`,
               )
             : ok();
         }
@@ -851,7 +863,7 @@ export function compareShapes(
             ? ok()
             : narrowed(
                 path,
-                `шаблон /${reader.pattern}/ не примет ${rejected.map((value) => `«${value}»`).join(', ')}`,
+                `pattern /${reader.pattern}/ will not accept ${rejected.map((value) => `"${value}"`).join(', ')}`,
               );
         }
         return typeChanged(writer, reader, path);
@@ -863,7 +875,7 @@ export function compareShapes(
             : fail(
                 FINDING_CODE.literalChanged,
                 path,
-                `${where(path)}: писатель шлёт ${String(writer.value)}, читатель ждёт ${String(reader.value)}`,
+                `${where(path)}: the writer sends ${String(writer.value)}, the reader expects ${String(reader.value)}`,
               );
         }
         if (reader.kind === 'boolean' && typeof writer.value === 'boolean') {
@@ -895,18 +907,18 @@ export function compareShapes(
           return fail(
             FINDING_CODE.wireValueUnknown,
             path,
-            `${where(path)}: писатель вправе слать любую строку, читатель принимает только ${describeShape(reader)}`,
+            `${where(path)}: the writer may send any string, the reader accepts only ${describeShape(reader)}`,
           );
         }
         if (reader.kind === 'template') {
-          return narrowed(path, `шаблон /${reader.pattern}/, писатель вправе слать любую строку`);
+          return narrowed(path, `pattern /${reader.pattern}/, the writer may send any string`);
         }
         return typeChanged(writer, reader, path);
       case 'template':
         if (reader.kind === 'template') {
           return reader.pattern === writer.pattern
             ? ok()
-            : narrowed(path, `шаблон /${reader.pattern}/ вместо /${writer.pattern}/`);
+            : narrowed(path, `pattern /${reader.pattern}/ instead of /${writer.pattern}/`);
         }
         if (reader.kind === 'string') {
           return strings({ kind: 'string', patterns: [`/${writer.pattern}/`] }, reader, path);
@@ -918,12 +930,12 @@ export function compareShapes(
         }
         return merge([
           numbers(writer, reader, path),
-          // Тип TypeScript не запрещает NaN и бесконечность, а JSON везёт их как null.
+          // A TypeScript type does not forbid NaN and infinity, and JSON carries them as null.
           extraFields === 'unchecked'
             ? note(
                 FINDING_CODE.jsonLossy,
                 path,
-                `${where(path)}: писатель — тип TypeScript: number допускает NaN и Infinity, по JSON они едут null, а читатель null не примет`,
+                `${where(path)}: the writer is a TypeScript type: number allows NaN and Infinity, over JSON they travel as null, and the reader will not accept null`,
               )
             : ok(),
         ]);
@@ -932,7 +944,7 @@ export function compareShapes(
           return ok();
         }
         if (reader.kind === 'literal' && typeof reader.value === 'boolean') {
-          return narrowed(path, `принимает только ${String(reader.value)}`);
+          return narrowed(path, `accepts only ${String(reader.value)}`);
         }
         return typeChanged(writer, reader, path);
       case 'date':
@@ -951,7 +963,10 @@ export function compareShapes(
                   check(propertyValue(writer.rest), reader.value, `${path}{*}`),
                 ])
               : writer.unknownKeys === 'strip' && extraFields !== 'refused'
-                ? unproven(`${path}{*}`, `${where(path)}: ${extraPolicy}, а читатель-словарь проверит каждое`)
+                ? unproven(
+                    `${path}{*}`,
+                    `${where(path)}: ${extraPolicy}, and the record reader will check each one`,
+                  )
                 : ok();
           return merge([
             ...Object.entries(writer.fields).map(([name, field]) =>
@@ -976,7 +991,7 @@ export function compareShapes(
             return fail(
               FINDING_CODE.openToStrict,
               `${path}{*}`,
-              `${where(path)}: словарь писателя вправе нести любые ключи, строгий читатель отвергнет сообщение`,
+              `${where(path)}: the writer record may carry any keys, a strict reader will reject the message`,
             );
           }
           return merge([
@@ -993,11 +1008,11 @@ export function compareShapes(
         if (reader.kind === 'array') {
           const problems: string[] = [];
           if ((reader.minItems ?? 0) > (writer.minItems ?? 0)) {
-            problems.push(`не меньше ${reader.minItems} элементов, у писателя ${writer.minItems ?? 0}`);
+            problems.push(`at least ${reader.minItems} elements, the writer has ${writer.minItems ?? 0}`);
           }
           if ((reader.maxItems ?? Number.POSITIVE_INFINITY) < (writer.maxItems ?? Number.POSITIVE_INFINITY)) {
             problems.push(
-              `не больше ${reader.maxItems} элементов, у писателя ${writer.maxItems ?? 'без потолка'}`,
+              `at most ${reader.maxItems} elements, the writer has ${writer.maxItems ?? 'no ceiling'}`,
             );
           }
           return merge([
@@ -1011,11 +1026,11 @@ export function compareShapes(
           const [shortest, longest] = tupleLengths(writer);
           const problems: string[] = [];
           if ((reader.minItems ?? 0) > shortest) {
-            problems.push(`не меньше ${reader.minItems} элементов, кортеж писателя — от ${shortest}`);
+            problems.push(`at least ${reader.minItems} elements, the writer tuple has from ${shortest}`);
           }
           if ((reader.maxItems ?? Number.POSITIVE_INFINITY) < longest) {
             problems.push(
-              `не больше ${reader.maxItems} элементов, кортеж писателя — ${Number.isFinite(longest) ? `до ${longest}` : 'с хвостом без потолка'}`,
+              `at most ${reader.maxItems} elements, the writer tuple has ${Number.isFinite(longest) ? `up to ${longest}` : 'a rest without a ceiling'}`,
             );
           }
           return merge([
@@ -1025,7 +1040,7 @@ export function compareShapes(
           ]);
         }
         if (reader.kind === 'tuple') {
-          // Длины, которые вправе прислать писатель, против длин, которые примет читатель.
+          // The lengths the writer may send against the lengths the reader will accept.
           const [shortest, longest] = tupleLengths(writer);
           const [required, accepted] = tupleLengths(reader);
           const outcomes: Outcome[] = [];
@@ -1034,7 +1049,7 @@ export function compareShapes(
               fail(
                 FINDING_CODE.tupleLength,
                 `${path}[${shortest}]`,
-                `${where(path)}: читатель требует не меньше ${required} элементов, писатель вправе прислать ${shortest}`,
+                `${where(path)}: the reader requires at least ${required} elements, the writer may send ${shortest}`,
               ),
             );
           }
@@ -1043,11 +1058,11 @@ export function compareShapes(
               fail(
                 FINDING_CODE.tupleLength,
                 Number.isFinite(longest) ? `${path}[${accepted}]` : `${path}[...]`,
-                `${where(path)}: писатель вправе прислать ${Number.isFinite(longest) ? longest : 'сколько угодно'} элементов, читатель принимает не больше ${accepted}`,
+                `${where(path)}: the writer may send ${Number.isFinite(longest) ? longest : 'any number of'} elements, the reader accepts at most ${accepted}`,
               ),
             );
           }
-          // Каждая позиция, которую писатель вправе занять, — против того, что на ней ждёт читатель.
+          // Every position the writer may take, against what the reader expects there.
           writer.items.forEach((item, index) => {
             const own = reader.items[index] ?? reader.rest;
             if (own !== undefined) {

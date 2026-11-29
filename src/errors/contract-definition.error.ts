@@ -1,8 +1,8 @@
 /**
- * Контракт описан так, что его форму нельзя снять однозначно: вид схемы, у
- * которого нет формы на проводе (функция, промис, рекурсия), неразобранная
- * версия, неверный построитель ключа. «Не смог разобрать» — отказ, а не
- * пропуск: иначе снимок молча не содержал бы части контракта.
+ * The contract is described so that its shape cannot be taken unambiguously: a schema kind
+ * that has no wire shape (a function, a promise, recursion), an unparsed
+ * version, a wrong key builder. "Could not parse" is a rejection, not
+ * a skip: otherwise the snapshot would silently lack part of the contract.
  */
 export class ContractDefinitionError extends Error {
   public override readonly name = 'ContractDefinitionError';

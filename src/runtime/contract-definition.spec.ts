@@ -4,48 +4,48 @@ import { ContractDefinitionError } from '../errors/contract-definition.error';
 import { ContractPayloadError } from '../errors/contract-payload.error';
 import { defineContract } from './define-contract';
 
-/** Отказы при объявлении контракта и при чтении не-объекта — с точным текстом. */
-describe('объявление контракта: отказы', () => {
+/** Rejections at contract declaration and when reading a non-object, with the exact text. */
+describe('contract declaration: rejections', () => {
   const schema = z.object({ id: z.string() });
   it.each([
     [
-      'пустое имя',
+      'empty name',
       () => defineContract({ name: '  ', version: '1.0.0', schema }),
-      'контракт: имя контракта пустое',
+      'contract: the contract name is empty',
     ],
     [
-      'версия не разобрана',
+      'version not parsed',
       () => defineContract({ name: 'c', version: 'v1', schema }),
-      'c: версия не разобрана: "v1" (ожидалось MAJOR.MINOR[.PATCH])',
+      'c: version is not parsed: "v1" (expected MAJOR.MINOR[.PATCH])',
     ],
     [
-      'legacyVersion не версия',
+      'legacyVersion is not a version',
       () => defineContract({ name: 'c', version: '1.0.0', schema, legacyVersion: 'x' }),
-      'c: legacyVersion "x" — не версия того же мажора, что 1.0.0',
+      'c: legacyVersion "x" is not a version of the same major as 1.0.0',
     ],
     [
-      'legacyVersion чужого мажора',
+      'legacyVersion of a foreign major',
       () => defineContract({ name: 'c', version: '2.0.0', schema, legacyVersion: '1.9.0' }),
-      'c: legacyVersion "1.9.0" — не версия того же мажора, что 2.0.0',
+      'c: legacyVersion "1.9.0" is not a version of the same major as 2.0.0',
     ],
     [
-      'корень не объект при поле версии',
+      'a non-object root with a version field',
       () => defineContract({ name: 'c', version: '1.0.0', schema: z.string() }),
-      'c: поле версии едет в payload, а корень схемы — не объект',
+      'c: the version field travels in the payload, but the schema root is not an object',
     ],
     [
-      'вариант объединения не объект',
+      'a union variant is not an object',
       () => defineContract({ name: 'c', version: '1.0.0', schema: z.union([z.object({}), z.string()]) }),
-      'c: поле версии едет в payload, а корень схемы — не объект',
+      'c: the version field travels in the payload, but the schema root is not an object',
     ],
     [
-      'схема сама объявляет поле версии',
+      'the schema itself declares the version field',
       () =>
         defineContract({ name: 'c', version: '1.0.0', schema: z.object({ contractVersion: z.string() }) }),
-      'c (contractVersion): схема сама объявляет поле версии',
+      'c (contractVersion): the schema itself declares the version field',
     ],
     [
-      'поле версии в варианте объединения',
+      'the version field in a union variant',
       () =>
         defineContract({
           name: 'c',
@@ -53,20 +53,20 @@ describe('объявление контракта: отказы', () => {
           schema: z.union([z.object({ a: z.string() }), z.object({ v: z.string() })]),
           versionField: 'v',
         }),
-      'c (v): схема сама объявляет поле версии',
+      'c (v): the schema itself declares the version field',
     ],
     [
-      'образец не проходит схему',
+      'the example does not pass the schema',
       () => defineContract({ name: 'c', version: '1.0.0', schema, examples: [{ id: 1 }, 'x'] }),
-      'c (examples[0]): образец не проходит схему: id — ',
+      'c (examples[0]): the example does not pass the schema: id: ',
     ],
     [
-      'образец-не-объект: путь «(корень)»',
+      'a non-object example: path "(root)"',
       () => defineContract({ name: 'c', version: '1.0.0', schema, examples: ['x'] }),
-      'c (examples[0]): образец не проходит схему: (корень) — ',
+      'c (examples[0]): the example does not pass the schema: (root): ',
     ],
     [
-      'образец не переживает JSON',
+      'the example does not survive JSON',
       () =>
         defineContract({
           name: 'c',
@@ -74,14 +74,14 @@ describe('объявление контракта: отказы', () => {
           schema: z.object({ id: z.string(), at: z.unknown() }),
           examples: [{ id: 'x', at: new Date(0) }],
         }),
-      'c (examples[0]): образец не переживает JSON без потерь',
+      'c (examples[0]): the example does not survive JSON without losses',
     ],
   ] as const)('%s', (_name, define, message) => {
     expect(define).toThrow(ContractDefinitionError);
     expect(define).toThrow(message);
   });
 
-  it('поле версии кладётся и в объект под refine, и в варианты объединения', () => {
+  it('the version field goes both into an object under refine and into union variants', () => {
     expect(() =>
       defineContract({
         name: 'c',
@@ -101,16 +101,16 @@ describe('объявление контракта: отказы', () => {
     ).not.toThrow();
   });
 
-  it('чтение не-объекта при поле версии — отказ с видом пришедшего', () => {
+  it('reading a non-object with a version field is a rejection with the kind of what arrived', () => {
     const contract = defineContract({ name: 'c', version: '1.0.0', schema });
     expect(() => contract.read(null)).toThrow(
-      'c: payload не соответствует контракту: (корень) — ожидался объект, пришло null',
+      'c: the payload does not match the contract: (root): expected an object, got null',
     );
     expect(() => contract.read([1])).toThrow(ContractPayloadError);
-    expect(() => contract.read('x')).toThrow('ожидался объект, пришло string');
+    expect(() => contract.read('x')).toThrow('expected an object, got string');
   });
 
-  it('newerVersion — только для строго более новой версии', () => {
+  it('newerVersion only for a strictly newer version', () => {
     const seen: string[] = [];
     const contract = defineContract({
       name: 'c',

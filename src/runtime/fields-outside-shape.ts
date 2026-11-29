@@ -6,25 +6,25 @@ import type { Shape } from '../types/shape.type';
 import { isPlainObject } from './is-plain-object';
 
 /**
- * Поля значения, которых ФОРМА (вход контракта, то, что видит снимок) не
- * объявляет, — сравнение по описанию контракта, а не по выходу разбора.
+ * Fields of a value that the SHAPE (the contract input, what the snapshot sees) does not
+ * declare: comparison by the contract description, not by the parse output.
  *
- * Выход разбора для этого не годится: `transform` переименовывает и убирает
- * ключи (прочитанное поле выглядело бы выброшенным), объединение возвращает
- * первый подошедший вариант (поле второго варианта выглядело бы лишним), а
- * экземпляр класса и `transform`, меняющий длину массива, сравнить с выходом
- * нельзя вовсе.
+ * The parse output does not fit this: `transform` renames and removes
+ * keys (a read field would look dropped), a union returns
+ * the first matching variant (a field of the second variant would look extra), and
+ * a class instance and a `transform` that changes the array length cannot be compared with the output
+ * at all.
  *
- * - объединение — вариант, который принимает значение по форме и объявляет
- *   больше всего его полей (поле, объявленное хоть одним принимающим
- *   вариантом, — в контракте);
- * - `unknown` — объявленно «что угодно», лишнего в нём нет;
- * - объект с `keep` — лишние поля объявлены (`rest`);
- * - непрозрачный узел — по его границе `upper`; граница «что угодно»
- *   (`preprocess`, `coerce`, `transform` без формы входа) про поля ничего не
- *   говорит: такой путь — в `undetermined`, а не «лишнего нет».
+ * - a union: the variant that accepts the value by shape and declares
+ *   most of its fields (a field declared by at least one accepting
+ *   variant is in the contract);
+ * - `unknown` is declared "anything", there is nothing extra in it;
+ * - an object with `keep`: extra fields are declared (`rest`);
+ * - an opaque node: by its `upper` bound; an "anything" bound
+ *   (`preprocess`, `coerce`, `transform` without an input shape) says nothing about fields:
+ *   such a path goes to `undetermined`, not "nothing extra".
  *
- * `collapse` — индексы массивов свёрнуты в `[]` (пути для метки метрики).
+ * `collapse`: array indexes are collapsed into `[]` (paths for a metric label).
  */
 export function fieldsOutsideShape(
   value: unknown,
@@ -124,7 +124,7 @@ export function fieldsOutsideShape(
         if (best === undefined) {
           return none();
         }
-        // Ни один вариант не принимает значение по форме, а схема его приняла: форма не та — не доказано.
+        // No variant accepts the value by shape, but the schema accepted it: the shape is wrong, not proven.
         return accepting.length > 0 || !hasContent(current)
           ? best
           : { outside: best.outside, undetermined: [...best.undetermined, path] };

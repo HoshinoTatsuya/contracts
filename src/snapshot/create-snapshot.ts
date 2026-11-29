@@ -10,9 +10,9 @@ import { parseSnapshot } from './parse-snapshot';
 import { serializeSnapshot } from './serialize-snapshot';
 
 /**
- * Снимок стороны: какие контракты она пишет, какие читает, какие и то и
- * другое. Роль — свойство СТОРОНЫ, а не контракта: копии одного контракта у
- * двух сторон одинаковы, а роли у них противоположны.
+ * A side's snapshot: which contracts it writes, which it reads, which it does
+ * both with. The role is a property of the SIDE, not of the contract: the copies of one contract on
+ * two sides are identical, while their roles are opposite.
  */
 export function createSnapshot(roles: {
   readonly writes?: readonly SnapshotSource[];
@@ -24,18 +24,18 @@ export function createSnapshot(roles: {
     for (const source of sources ?? []) {
       if (typeof source.name !== 'string' || source.name.trim() === '') {
         throw new ContractDefinitionError(
-          'снимок',
+          'snapshot',
           '',
-          `имя контракта пустое или не строка: ${JSON.stringify(source.name)}`,
+          `the contract name is empty or not a string: ${JSON.stringify(source.name)}`,
         );
       }
       if (Object.hasOwn(contracts, source.name)) {
-        throw new ContractDefinitionError(source.name, '', 'контракт указан в снимке дважды');
+        throw new ContractDefinitionError(source.name, '', 'the contract is listed in the snapshot twice');
       }
       let entry: ContractSnapshot;
       try {
         entry = source.snapshot(role);
-        // Запись проверяется тем же разбором, что снимок другой стороны: ошибка — здесь и с именем, а не при записи файла.
+        // The entry is checked by the same parsing as the other side's snapshot: the error comes here and with the name, not when the file is written.
         parseSnapshot(
           serializeSnapshot({ format: CONTRACT_FORMAT.SNAPSHOT, contracts: { [source.name]: entry } }),
           source.name,
@@ -47,7 +47,7 @@ export function createSnapshot(roles: {
         throw new ContractDefinitionError(
           source.name,
           '',
-          `запись снимка (роль ${role}) не собрана: ${describeThrown(error, 'message')}`,
+          `the snapshot entry (role ${role}) is not assembled: ${describeThrown(error, 'message')}`,
         );
       }
       setOwn(contracts, source.name, entry);

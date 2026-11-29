@@ -1,4 +1,4 @@
-// biome-ignore-all lint/suspicious/noTemplateCurlyInString: шаблоны ключей в снимке записаны с подстановками ${0}
+// biome-ignore-all lint/suspicious/noTemplateCurlyInString: key templates in the snapshot are written with ${0} substitutions
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,9 +9,9 @@ import { COMPILERS } from './testing/compilers.fixture';
 import { wireFromTypeScript } from './wire-from-type-script';
 
 /**
- * «Золотая» таблица: точный итог (код, путь, ТЕКСТ) на каждый случай. Ожидания записаны
- * генератором с собранного пакета и прочитаны глазами; изменение поведения или текста находки
- * обязано менять эту таблицу осознанно.
+ * A "golden" table: the exact outcome (code, path, TEXT) for every case. The expectations were written
+ * by a generator from the built package and read by eye; a change of behaviour or of a finding text
+ * must change this table deliberately.
  */
 const FILES: Readonly<Record<string, string>> = {
   'base.ts': "export const PREFIX = 'svc';\nexport enum Kind { A = 'a', B = 2 }\n",
@@ -83,32 +83,35 @@ const CASES: ReadonlyArray<readonly [string, unknown]> = [
   ],
   [
     'BAD_LET',
-    'ContractDefinitionError: wire (BAD_LET.v): объявлено через let/var: значение может быть переприсвоено до отправки — нужен const',
+    'ContractDefinitionError: wire (BAD_LET.v): declared with let/var: the value may be reassigned before sending; const is required',
   ],
-  ['BAD_SPREAD', 'ContractDefinitionError: wire (BAD_SPREAD): форма значения не разобрана: ...SCALARS'],
-  ['BAD_CALL', 'ContractDefinitionError: wire (BAD_CALL.v): форма значения не разобрана: Math.max(1, 2)'],
-  ['BAD_OP', 'ContractDefinitionError: wire (BAD_OP.v): форма значения не разобрана: 1 << 2'],
-  ['BAD_BOOL_MATH', 'ContractDefinitionError: wire (BAD_BOOL_MATH.v): форма значения не разобрана: true - 1'],
-  ['BAD_UNARY', 'ContractDefinitionError: wire (BAD_UNARY.v): форма значения не разобрана: !true'],
+  ['BAD_SPREAD', 'ContractDefinitionError: wire (BAD_SPREAD): the value form is not parsed: ...SCALARS'],
+  ['BAD_CALL', 'ContractDefinitionError: wire (BAD_CALL.v): the value form is not parsed: Math.max(1, 2)'],
+  ['BAD_OP', 'ContractDefinitionError: wire (BAD_OP.v): the value form is not parsed: 1 << 2'],
+  [
+    'BAD_BOOL_MATH',
+    'ContractDefinitionError: wire (BAD_BOOL_MATH.v): the value form is not parsed: true - 1',
+  ],
+  ['BAD_UNARY', 'ContractDefinitionError: wire (BAD_UNARY.v): the value form is not parsed: !true'],
   [
     'BAD_METHOD',
-    'ContractDefinitionError: wire (BAD_METHOD): форма значения не разобрана: m() { return 1; }',
+    'ContractDefinitionError: wire (BAD_METHOD): the value form is not parsed: m() { return 1; }',
   ],
   [
     'BAD_BLOCK',
-    'ContractDefinitionError: wire (BAD_BLOCK.f): форма значения не разобрана: (a: string) => { const b = a; return b; }',
+    'ContractDefinitionError: wire (BAD_BLOCK.f): the value form is not parsed: (a: string) => { const b = a; return b; }',
   ],
   [
     'BAD_DEFAULT',
-    "ContractDefinitionError: wire (BAD_DEFAULT.f): форма значения не разобрана: (a = 'x') => a",
+    "ContractDefinitionError: wire (BAD_DEFAULT.f): the value form is not parsed: (a = 'x') => a",
   ],
   [
     'BAD_ARRAY_SPREAD',
-    'ContractDefinitionError: wire (BAD_ARRAY_SPREAD): форма значения не разобрана: ...[1]',
+    'ContractDefinitionError: wire (BAD_ARRAY_SPREAD): the value form is not parsed: ...[1]',
   ],
-  ['BAD_INFINITY', 'ContractDefinitionError: wire (BAD_INFINITY.v): форма значения не разобрана: 1 / 0'],
-  ['BAD_BUILDER', 'ContractDefinitionError: wire (BAD_BUILDER.f): форма значения не разобрана: a.length'],
-  ['MISSING', 'ContractDefinitionError: MISSING (<dir>/wire.ts): объявление не найдено в файле'],
+  ['BAD_INFINITY', 'ContractDefinitionError: wire (BAD_INFINITY.v): the value form is not parsed: 1 / 0'],
+  ['BAD_BUILDER', 'ContractDefinitionError: wire (BAD_BUILDER.f): the value form is not parsed: a.length'],
+  ['MISSING', 'ContractDefinitionError: MISSING (<dir>/wire.ts): the declaration is not found in the file'],
 ];
 const dir = mkdtempSync(join(tmpdir(), 'contracts-wire-golden-'));
 beforeAll(() => {
@@ -120,8 +123,8 @@ afterAll(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-// Одна таблица на все компиляторы: значения на одних исходниках обязаны совпасть у 5.9, 6.0 и 7.x.
-describe.each(COMPILERS)('wireFromTypeScript: точные значения и отказы — %s (%s)', (compiler) => {
+// One table for all compilers: the values on the same sources must match in 5.9, 6.0 and 7.x.
+describe.each(COMPILERS)('wireFromTypeScript: exact values and rejections: %s (%s)', (compiler) => {
   let program: TypeScriptProgram;
   beforeAll(() => {
     program = createProgram([join(dir, 'wire.ts')], { compiler });

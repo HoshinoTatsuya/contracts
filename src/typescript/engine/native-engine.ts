@@ -7,9 +7,9 @@ import { SYNTAX_GUARDS } from './syntax-guards.constant';
 import { TYPE_SCRIPT_API } from './type-script-api.constant';
 
 /**
- * TypeScript 7: синхронный API к процессу компилятора на Go. Каждая программа
- * — свой процесс (освобождается `dispose`). Разбор без проверки типов — та же
- * программа без разрешения импортов и стандартной библиотеки.
+ * TypeScript 7: the synchronous API to the Go compiler process. Every program
+ * is its own process (released by `dispose`). Parsing without type checking is the same
+ * program without import resolution and the standard library.
  */
 export function nativeEngine(modules: Native.Modules, compiler: TypeScriptCompiler): TypeScriptEngine {
   const renamed: Readonly<Record<string, string>> = TYPE_SCRIPT_API.nativeGuardNames;

@@ -35,8 +35,8 @@ const keys = (document: {
   violations: readonly { contract: string; code: string; path: string }[];
 }): string[] => document.violations.map((finding) => findingKey(finding as never));
 
-describe('снимок: детерминизм и формат', () => {
-  it('порядок контрактов и полей на текст снимка не влияет', () => {
+describe('snapshot: determinism and format', () => {
+  it('the order of contracts and fields does not affect the snapshot text', () => {
     const a = createSnapshot({
       writes: [task('1.0.0', { a: z.string(), b: z.number() })],
       reads: [result()],
@@ -49,25 +49,25 @@ describe('снимок: детерминизм и формат', () => {
     expect(serializeSnapshot(a).endsWith('}\n')).toBe(true);
   });
 
-  it('разбор отвергает чужой формат, неизвестный вид формы, неизвестную роль', () => {
+  it('parsing rejects a foreign format, an unknown shape kind, an unknown role', () => {
     const good = JSON.parse(serializeSnapshot(createSnapshot({ writes: [result()] }))) as SnapshotDocument;
     expect(() => parseSnapshot('{', 'x')).toThrow(SnapshotFormatError);
-    expect(() => parseSnapshot(JSON.stringify({ ...good, format: 'other/1' }), 'x')).toThrow('поле format');
+    expect(() => parseSnapshot(JSON.stringify({ ...good, format: 'other/1' }), 'x')).toThrow('format field');
     const badKind = JSON.parse(JSON.stringify(good)) as {
       contracts: { result: { shape: { kind: string }; role: string } };
     };
     badKind.contracts.result.shape.kind = 'mystery';
-    expect(() => parseSnapshot(JSON.stringify(badKind), 'x')).toThrow('неизвестный вид формы');
+    expect(() => parseSnapshot(JSON.stringify(badKind), 'x')).toThrow('unknown shape kind');
     badKind.contracts.result.shape.kind = 'object';
     badKind.contracts.result.role = 'owner';
-    expect(() => parseSnapshot(JSON.stringify(badKind), 'x')).toThrow('неизвестная роль');
+    expect(() => parseSnapshot(JSON.stringify(badKind), 'x')).toThrow('unknown role');
   });
 
-  it('контракт в снимке дважды — отказ', () => {
+  it('a contract listed twice in the snapshot is a rejection', () => {
     expect(() => createSnapshot({ writes: [result()], reads: [result()] })).toThrow(ContractDefinitionError);
   });
 
-  it('форматтер репозитория: содержание не меняется — снимок принят; меняется — отказ; нет форматтера — отказ', () => {
+  it('repository formatter: content unchanged means the snapshot is accepted; changed is a rejection; no formatter is a rejection', () => {
     const dir = mkdtempSync(join(tmpdir(), 'contracts-write-'));
     try {
       const document = createSnapshot({ writes: [result()] });
@@ -82,9 +82,9 @@ describe('снимок: детерминизм и формат', () => {
           cwd: dir,
           formatter: (file) => writeFileSync(file, readFileSync(file, 'utf8').replace('results', 'other')),
         }),
-      ).toThrow('форматтер изменил содержание');
+      ).toThrow('the formatter changed the snapshot content');
       expect(() => writeSnapshot('c.json', document, { cwd: dir, formatter: 'prettier' })).toThrow(
-        'не найден',
+        'is not found',
       );
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -92,30 +92,30 @@ describe('снимок: детерминизм и формат', () => {
   });
 });
 
-describe('сверка снимков двух сторон', () => {
+describe('comparing the snapshots of two sides', () => {
   const writer = (contract: ReturnType<typeof task>) => createSnapshot({ writes: [contract] });
   const reader = (contract: ReturnType<typeof task>) => createSnapshot({ reads: [contract] });
   const base = { id: z.string() };
 
-  it('совместимо в обе стороны ролей; режим зеркала роли не смотрит', () => {
+  it('compatible in both role directions; mirror mode does not look at roles', () => {
     const next = task('1.1.0', { ...base, trace: z.string().optional() });
     expect(compareSnapshots(writer(next), reader(task('1.0.0', base))).ok).toBe(true);
     expect(compareSnapshots(reader(task('1.0.0', base)), writer(next)).ok).toBe(true);
     expect(keys(compareSnapshots(writer(next), reader(task('1.0.0', base)), { mode: 'mirror' }))).toEqual([
-      'task mirror-difference (корень)',
+      'task mirror-difference (root)',
       'task mirror-difference trace',
     ]);
   });
 
-  it('контракт только у одной стороны, роли без пары, разные мажоры и поле версии — нарушения', () => {
+  it('a contract on one side only, roles without a pair, different majors and the version field are violations', () => {
     expect(keys(compareSnapshots(createSnapshot({ writes: [result()] }), createSnapshot({})))).toEqual([
-      'result contract-missing (корень)',
+      'result contract-missing (root)',
     ]);
     expect(keys(compareSnapshots(reader(task('1.0.0', base)), reader(task('1.0.0', base))))).toEqual([
-      'task roles-mismatch (корень)',
+      'task roles-mismatch (root)',
     ]);
     expect(keys(compareSnapshots(writer(task('2.0.0', base)), reader(task('1.0.0', base))))).toEqual([
-      'task major-mismatch (корень)',
+      'task major-mismatch (root)',
     ]);
     const other = createSnapshot({
       reads: [
@@ -129,11 +129,11 @@ describe('сверка снимков двух сторон', () => {
       ],
     });
     expect(keys(compareSnapshots(writer(task('1.0.0', base)), other))).toEqual([
-      'task version-field-mismatch (корень)',
+      'task version-field-mismatch (root)',
     ]);
   });
 
-  it('значение на проводе: другое имя ключа — нарушение, новое значение — замечание', () => {
+  it('wire value: another key name is a violation, a new value is a note', () => {
     const renamed = compareSnapshots(
       writer(task('1.0.0', base, { queue: 'tasks-v2' })),
       reader(task('1.0.0', base)),
@@ -146,7 +146,7 @@ describe('сверка снимков двух сторон', () => {
     expect([added.ok, added.notes.map((finding) => finding.code)]).toEqual([true, ['wire-constant-unknown']]);
   });
 
-  it('образцы писателя проверяются формой читателя', () => {
+  it('writer examples are checked by the reader shape', () => {
     const loose = task('1.0.0', { id: z.string(), port: z.number().optional() }, { queue: 'tasks' }, [
       { id: 'a', port: 70000 },
     ]);
@@ -157,15 +157,16 @@ describe('сверка снимков двух сторон', () => {
     ]);
   });
 
-  it('известные расхождения: допущенное снимается, устаревшее и без причины видно', () => {
+  it('known divergences: an allowed one is removed, a stale one and one without a reason are visible', () => {
     const verdict = compareSnapshots(
       writer(task('1.0.0', base, { queue: 'x' })),
       reader(task('1.0.0', base)),
     );
     const outcome = applyKnown(verdict, {
-      'task wire-constant-changed wire:queue': 'очередь переименована, читатель переходит в следующем релизе',
-      'task field-required-missing id': 'давно починено, запись осталась по забывчивости автора',
-      'task type-changed id': 'коротко',
+      'task wire-constant-changed wire:queue':
+        'the queue is renamed, the reader moves over in the next release',
+      'task field-required-missing id': 'fixed long ago, the entry remained because the author forgot it',
+      'task type-changed id': 'short',
     });
     expect(outcome.verdict.violations).toEqual([]);
     expect(outcome.stale).toEqual(['task field-required-missing id', 'task type-changed id']);
@@ -173,17 +174,17 @@ describe('сверка снимков двух сторон', () => {
   });
 });
 
-describe('изменение своего контракта против прежнего снимка', () => {
+describe('a change of our own contract against the previous snapshot', () => {
   const base = { id: z.string() };
   const side = (contract: ReturnType<typeof task>, role: 'writes' | 'reads') =>
     createSnapshot({ [role]: [contract] });
 
-  it('писатель: удалённое обязательное поле ломает читателя прежней версии', () => {
+  it('writer: a removed required field breaks the reader of the previous version', () => {
     const verdict = checkEvolution(side(task('1.0.0', base), 'writes'), side(task('1.1.0', {}), 'writes'));
     expect(keys(verdict)).toEqual(['task field-required-missing id']);
   });
 
-  it('читатель: новое обязательное поле ломает писателя прежней версии; у писателя оно же — нет', () => {
+  it('reader: a new required field breaks the writer of the previous version; on the writer the same field does not', () => {
     const next = task('1.1.0', { ...base, host: z.string() });
     expect(keys(checkEvolution(side(task('1.0.0', base), 'reads'), side(next, 'reads')))).toEqual([
       'task field-required-missing host',
@@ -191,7 +192,7 @@ describe('изменение своего контракта против пре
     expect(keys(checkEvolution(side(task('1.0.0', base), 'writes'), side(next, 'writes')))).toEqual([]);
   });
 
-  it('форма изменилась, версия та же; версия снизилась; контракт удалён; значение пропало', () => {
+  it('the shape changed, the version is the same; the version went down; the contract is removed; a value disappeared', () => {
     expect(
       keys(
         checkEvolution(
@@ -199,40 +200,40 @@ describe('изменение своего контракта против пре
           side(task('1.0.0', { ...base, x: z.string().optional() }), 'writes'),
         ),
       ),
-    ).toEqual(['task version-not-bumped (корень)']);
+    ).toEqual(['task version-not-bumped (root)']);
     expect(
       keys(checkEvolution(side(task('1.2.0', base), 'writes'), side(task('1.1.0', base), 'writes'))),
-    ).toEqual(['task version-decreased (корень)']);
+    ).toEqual(['task version-decreased (root)']);
     expect(keys(checkEvolution(side(task('1.0.0', base), 'writes'), createSnapshot({})))).toEqual([
-      'task contract-missing (корень)',
+      'task contract-missing (root)',
     ]);
     expect(
       keys(checkEvolution(side(task('1.0.0', base), 'writes'), side(task('1.1.0', base, {}), 'writes'))),
     ).toEqual(['task wire-constant-missing wire:queue']);
   });
 
-  it('мажор поднят — форма не сверяется, остаётся замечание', () => {
+  it('the major is bumped: the shape is not compared, a note remains', () => {
     const verdict = checkEvolution(side(task('1.0.0', base), 'writes'), side(task('2.0.0', {}), 'writes'));
     expect([verdict.ok, verdict.notes.map((finding) => finding.code)]).toEqual([true, ['major-mismatch']]);
   });
 });
 
-describe('маршруты ↔ обработчики', () => {
-  it('нет обработчика, два обработчика, чужой обработчик, устаревшие допущения', () => {
+describe('routes ↔ handlers', () => {
+  it('no handler, two handlers, a foreign handler, stale allowances', () => {
     const verdict = checkRoutes({
       declared: ['a', 'b', 'c', 'd'],
       handled: ['a', 'b', 'b', 'x', 'foreign', 'd'],
-      unhandled: { c: 'обслуживает другой процесс этого же сервиса', d: 'устарело', z: 'маршрута нет' },
-      foreign: { foreign: 'чужой контракт', gone: 'обработчика больше нет' },
+      unhandled: { c: 'served by another process of the same service', d: 'stale', z: 'no route' },
+      foreign: { foreign: 'a foreign contract', gone: 'there is no handler any more' },
     });
     expect(keys(verdict)).toEqual([
-      'b route-duplicated (корень)',
-      'd route-unhandled (корень)',
-      'gone route-undeclared (корень)',
-      'x route-undeclared (корень)',
-      'z route-unhandled (корень)',
+      'b route-duplicated (root)',
+      'd route-unhandled (root)',
+      'gone route-undeclared (root)',
+      'x route-undeclared (root)',
+      'z route-unhandled (root)',
     ]);
     expect(checkRoutes({ declared: ['a'], handled: ['a'] }).ok).toBe(true);
-    expect(keys(checkRoutes({ declared: ['a'], handled: [] }))).toEqual(['a route-unhandled (корень)']);
+    expect(keys(checkRoutes({ declared: ['a'], handled: [] }))).toEqual(['a route-unhandled (root)']);
   });
 });

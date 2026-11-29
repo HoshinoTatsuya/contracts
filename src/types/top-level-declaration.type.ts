@@ -1,8 +1,8 @@
 import type ts from 'typescript';
 
 /**
- * Объявление верхнего уровня, которое умеет найти `findDeclaration`. Типы узлов
- * — из TypeScript 5.9 (только для сборки пакета): у TS 7 узлы той же формы.
+ * A top-level declaration that `findDeclaration` can find. The node types
+ * come from TypeScript 5.9 (only for building the package): in TS 7 the nodes have the same shape.
  */
 export type TopLevelDeclaration =
   | ts.InterfaceDeclaration

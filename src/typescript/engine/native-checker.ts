@@ -11,10 +11,10 @@ import type { TYPE_SCRIPT_API } from './type-script-api.constant';
 import { viewOfType } from './view-of-type';
 
 /**
- * Проверка типов TypeScript 7 (процесс на Go) за общим интерфейсом. Отличия
- * от 5.9/6.x, которые закрывает адаптер: объявления символа — ссылки на узлы
- * (`resolve()`), булев литерал несёт `value`, поле индексной сигнатуры —
- * `valueType`, сигнатуры — через проверку типов.
+ * TypeScript 7 type checking (a Go process) behind the shared interface. Differences
+ * from 5.9/6.x covered by the adapter: symbol declarations are references to nodes
+ * (`resolve()`), a boolean literal carries `value`, the index signature field is
+ * `valueType`, signatures go through the type checker.
  */
 export function nativeChecker(
   modules: Native.Modules,
@@ -52,7 +52,7 @@ export function nativeChecker(
       if ((symbol(value).flags & symbolFlag.alias) === 0) {
         return value;
       }
-      // Нераспознанная цель — «неизвестный символ» без объявлений: дальше это «не найдено», как у 5.9/6.x.
+      // An unrecognized target is an "unknown symbol" without declarations: further it is "not found", as in 5.9/6.x.
       return wrapSymbol(checker.getAliasedSymbol(symbol(value)));
     },
     exportsOfModule: (value) => checker.getExportsOfModule(symbol(value)).map(wrapSymbol),
@@ -73,7 +73,7 @@ export function nativeChecker(
       const found = checker.getTypeAtLocation(node);
       if (found === undefined) {
         throw new TypeScriptCompilerError(
-          `typescript ${compiler.version} (${compiler.directory}): компилятор не вернул тип узла ${node.getText()}`,
+          `typescript ${compiler.version} (${compiler.directory}): the compiler did not return the type of node ${node.getText()}`,
         );
       }
       return wrapType(found);

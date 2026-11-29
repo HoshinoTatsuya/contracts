@@ -1,9 +1,9 @@
 /**
- * Значение «на проводе», которое обе стороны обязаны знать одинаково: имя
- * очереди, ключ Redis, маршрут, потолок времени. `template` — построитель
- * ключа: функция, чьи аргументы подставлены как `${0}`, `${1}` (`arity` —
- * число аргументов), так что имя параметра на сравнение не влияет, а порядок —
- * влияет.
+ * A "wire" value that both sides must know the same way: a queue
+ * name, a Redis key, a route, a time ceiling. `template` is a key
+ * builder: a function whose arguments are substituted as `${0}`, `${1}` (`arity` is
+ * the number of arguments), so the parameter name does not affect the comparison, while the order
+ * does.
  */
 export type WireValue =
   | { readonly type: 'string'; readonly value: string }

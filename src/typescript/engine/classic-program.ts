@@ -7,9 +7,9 @@ import type { EngineProgram } from '../../types/engine-program.type';
 import { classicChecker } from './classic-checker';
 
 /**
- * Программа TypeScript 5.9/6.x: tsconfig проекта (алиасы путей, baseUrl), но
- * `strict` всегда — без `strictNullChecks` компилятор стирает `null` и
- * `undefined` из типов, и необязательность полей пропала бы из снимка.
+ * A TypeScript 5.9/6.x program: the project tsconfig (path aliases, baseUrl), but
+ * always `strict`: without `strictNullChecks` the compiler erases `null` and
+ * `undefined` from types, and field optionality would disappear from the snapshot.
  */
 export function classicProgram(
   api: typeof ts,

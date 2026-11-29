@@ -16,10 +16,10 @@ import { loadPeerSnapshot } from './load-peer-snapshot';
 import { parsePeerSource } from './parse-peer-source';
 
 /**
- * Сквозной сценарий на двух временных git-репозиториях: сторона-писатель и
- * сторона-читатель держат каждая свою копию контракта и свой снимок. Сверка
- * идёт CLI, как в джобе CI, со снимком другой стороны из её репозитория:
- * ветка, удалённый клон (file://), развёрнутая ревизия.
+ * An end-to-end scenario on two temporary git repositories: the writer side and
+ * the reader side each keep their own copy of the contract and their own snapshot. The comparison
+ * goes through the CLI, as in a CI job, with the other side's snapshot from its repository:
+ * a branch, a remote clone (file://), a deployed revision.
  */
 const root = mkdtempSync(join(tmpdir(), 'contracts-two-repos-'));
 const writerRepo = join(root, 'writer');
@@ -54,11 +54,11 @@ let readerDeployed = '';
 beforeAll(() => {
   gitFixture.init(writerRepo);
   gitFixture.init(readerRepo);
-  gitFixture.commit(writerRepo, { [SNAPSHOT]: writerSide('1.0.0', fields) }, 'контракт 1.0.0');
+  gitFixture.commit(writerRepo, { [SNAPSHOT]: writerSide('1.0.0', fields) }, 'contract 1.0.0');
   readerDeployed = gitFixture.commit(
     readerRepo,
     { [SNAPSHOT]: readerSide('1.0.0', fields) },
-    'контракт 1.0.0',
+    'contract 1.0.0',
   );
 });
 
@@ -66,8 +66,8 @@ afterAll(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-describe('две стороны в двух репозиториях', () => {
-  it('копии совпадают — зелёный и в совместимости, и в зеркале', () => {
+describe('two sides in two repositories', () => {
+  it('the copies match: green both in compatibility and in the mirror', () => {
     const peer = `git:${readerRepo}#main:${SNAPSHOT}`;
     expect(cli('check', '--mine', join(writerRepo, SNAPSHOT), '--peer', peer).code).toBe(0);
     expect(cli('check', '--mine', join(writerRepo, SNAPSHOT), '--peer', peer, '--mode', 'mirror').code).toBe(
@@ -75,7 +75,7 @@ describe('две стороны в двух репозиториях', () => {
     );
   });
 
-  it('у писателя добавлено необязательное поле — совместимость зелёная, зеркало красное', () => {
+  it('the writer added an optional field: compatibility is green, the mirror is red', () => {
     gitFixture.commit(
       writerRepo,
       { [SNAPSHOT]: writerSide('1.1.0', { ...fields, trace: z.string().optional() }) },
@@ -91,11 +91,11 @@ describe('две стороны в двух репозиториях', () => {
     ]);
   });
 
-  it('копия читателя разошлась (набор строк сужен) — красный с путём; развёрнутая ревизия — ещё зелёная', () => {
+  it('the reader copy diverged (the string set is narrowed): red with a path; the deployed revision is still green', () => {
     gitFixture.commit(
       readerRepo,
       { [SNAPSHOT]: readerSide('1.1.0', { ...fields, mode: z.enum(['ip']) }) },
-      'сужение',
+      'narrowing',
     );
     const main = cli(
       'check',
@@ -106,7 +106,7 @@ describe('две стороны в двух репозиториях', () => {
     );
     expect([main.code, main.out]).toEqual([1, expect.stringContaining('scan-task wire-value-unknown mode')]);
 
-    // Развёрнута ещё прежняя ревизия читателя: сверка — с ней, а не с main.
+    // The previous reader revision is still deployed: the comparison is with it, not with main.
     expect(
       cli(
         'record-deployed',
@@ -129,7 +129,7 @@ describe('две стороны в двух репозиториях', () => {
         `deployed:reader.deployed.json@${readerRepo}`,
       ).code,
     ).toBe(0);
-    // Та же запись, но репозиторий — удалённый (file://): ревизия добывается fetch.
+    // The same record, but the repository is remote (file://): the revision is obtained by fetch.
     expect(
       cli(
         'check',
@@ -149,11 +149,11 @@ describe('две стороны в двух репозиториях', () => {
     expect(cloned.code).toBe(1);
   });
 
-  it('изменение своего снимка против прежней ревизии своей ветки', () => {
+  it('a change of our own snapshot against the previous revision of our branch', () => {
     gitFixture.commit(
       writerRepo,
       { [SNAPSHOT]: writerSide('1.2.0', { taskId: fields.taskId, mode: fields.mode }) },
-      'удалено поле',
+      'field removed',
     );
     const evolved = cli(
       'evolve',
@@ -168,7 +168,7 @@ describe('две стороны в двух репозиториях', () => {
     ]);
   });
 
-  it('снимок другой стороны не добыт — код 2 «НЕ ПРОВЕРЕНО», а не зелёный', () => {
+  it('the other side snapshot is not obtained: code 2 "NOT CHECKED", not green', () => {
     const mine = join(writerRepo, SNAPSHOT);
     for (const peer of [
       `git:${join(root, 'nope')}#main:${SNAPSHOT}`,
@@ -178,7 +178,7 @@ describe('две стороны в двух репозиториях', () => {
       join(root, 'nope.json'),
     ]) {
       const outcome = cli('check', '--mine', mine, '--peer', peer);
-      expect([peer, outcome.code, outcome.out.startsWith('НЕ ПРОВЕРЕНО')]).toEqual([peer, 2, true]);
+      expect([peer, outcome.code, outcome.out.startsWith('NOT CHECKED')]).toEqual([peer, 2, true]);
     }
     expect(
       cli('record-deployed', '--peer', 'r', '--ref', 'main', '--snapshot-path', SNAPSHOT, '--out', 'x.json')
@@ -200,15 +200,15 @@ describe('две стороны в двух репозиториях', () => {
     expect(cli('check', '--mine', mine, '--pear', mine).code).toBe(2);
   });
 
-  it('загрузчик: каталог как источник, отказ — PeerSnapshotUnavailableError', () => {
+  it('the loader: a directory as a source, a rejection is PeerSnapshotUnavailableError', () => {
     expect(Object.keys(loadPeerSnapshot({ kind: 'file', path: readerRepo }).contracts)).toEqual([
       'scan-task',
     ]);
     expect(() => loadPeerSnapshot({ kind: 'file', path: root })).toThrow(PeerSnapshotUnavailableError);
   });
 
-  it('дерево ревизии — во временном каталоге, а не рабочее дерево клона', () => {
-    writeFileSync(join(readerRepo, SNAPSHOT), 'незакоммиченная правка');
+  it('the revision tree is in a temporary directory, not the clone working tree', () => {
+    writeFileSync(join(readerRepo, SNAPSHOT), 'an uncommitted edit');
     const tree = exportTree(readerRepo, readerDeployed);
     try {
       expect(readFileSync(join(tree.dir, SNAPSHOT), 'utf8')).toBe(readerSide('1.0.0', fields));
@@ -218,7 +218,7 @@ describe('две стороны в двух репозиториях', () => {
     expect(existsSync(tree.dir)).toBe(false);
   });
 
-  it('разбор строки источника: ревизия по последнему #, путь по первому : после неё', () => {
+  it('parsing a source string: the revision by the last #, the path by the first : after it', () => {
     expect(parsePeerSource('git:C:\\repo#origin/HEAD:a/b.json')).toEqual({
       kind: 'git',
       repo: 'C:\\repo',
@@ -241,8 +241,8 @@ describe('две стороны в двух репозиториях', () => {
   });
 });
 
-describe('CLI: снимок из модуля проекта и собранный бинарь', () => {
-  it('snapshot пишет, verify ловит устаревший снимок', () => {
+describe('CLI: a snapshot from a project module and the built binary', () => {
+  it('snapshot writes, verify catches a stale snapshot', () => {
     const module = join(root, 'contracts.js');
     const source = (extra: string): string => `
 const { defineContract, createSnapshot } = require(${JSON.stringify(join(__dirname, '..', 'index'))});
@@ -255,12 +255,12 @@ module.exports.snapshot = () => createSnapshot({ writes: [defineContract({ name:
     jest.resetModules();
     writeFileSync(module, source(', extra: z.number()'));
     const stale = cli('verify', '--from', 'contracts.js', '--snapshot', 'out/contracts.snapshot.json');
-    expect([stale.code, stale.out]).toEqual([1, expect.stringContaining('устарел: job')]);
+    expect([stale.code, stale.out]).toEqual([1, expect.stringContaining('is stale: job')]);
   });
 
-  it('собранный бинарь: код выхода процесса — 0, 1 и 2', () => {
+  it('the built binary: the process exit code is 0, 1 and 2', () => {
     if (!existsSync(DIST_CLI)) {
-      throw new Error(`нет ${DIST_CLI}: сначала pnpm run build`);
+      throw new Error(`no ${DIST_CLI}: run pnpm run build first`);
     }
     const run = (...argv: string[]): number | null =>
       spawnSync(process.execPath, [DIST_CLI, ...argv], { cwd: root, encoding: 'utf8', timeout: 30_000 })

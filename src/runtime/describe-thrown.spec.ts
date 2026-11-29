@@ -1,23 +1,23 @@
 import { describeThrown } from './describe-thrown';
 
 const messageGetterThrows = (): Error =>
-  Object.defineProperty(new Error('исходное'), 'message', {
+  Object.defineProperty(new Error('original'), 'message', {
     get: () => {
-      throw new Error('геттер message');
+      throw new Error('message getter');
     },
   });
 
 /**
- * Текст брошенного значения для отказа не бросает сам: `String()` на значении
- * без прототипа, с бросающим `toString` / `Symbol.toPrimitive` и чтение
- * бросающего геттера `message` бросают TypeError — в ветке, которая разбирает
- * отказ, исходная причина подменилась бы им.
+ * The text of a thrown value for a rejection does not throw itself: `String()` on a value
+ * without a prototype, with a throwing `toString` / `Symbol.toPrimitive`, and reading
+ * a throwing `message` getter throw a TypeError, and in the branch that handles the
+ * rejection the original reason would be replaced by it.
  */
 describe('describeThrown', () => {
   it.each([
-    ['без прототипа', (): unknown => Object.create(null), '[object Object]'],
+    ['without a prototype', (): unknown => Object.create(null), '[object Object]'],
     [
-      'с бросающим toString',
+      'with a throwing toString',
       (): unknown => ({
         toString: () => {
           throw new Error('toString');
@@ -26,7 +26,7 @@ describe('describeThrown', () => {
       '[object Object]',
     ],
     [
-      'с бросающим Symbol.toPrimitive',
+      'with a throwing Symbol.toPrimitive',
       (): unknown => ({
         [Symbol.toPrimitive]: () => {
           throw new Error('toPrimitive');
@@ -34,34 +34,34 @@ describe('describeThrown', () => {
       }),
       '[object Object]',
     ],
-    ['ошибка с бросающим геттером message', messageGetterThrows, '[object Error]'],
+    ['an error with a throwing message getter', messageGetterThrows, '[object Error]'],
     [
-      'без прототипа, но со строкой message',
-      (): unknown => Object.assign(Object.create(null) as object, { message: 'своё сообщение' }),
-      'своё сообщение',
+      'without a prototype but with a string message',
+      (): unknown => Object.assign(Object.create(null) as object, { message: 'own message' }),
+      'own message',
     ],
     [
-      'отозванный Proxy (бросает даже тег объекта)',
+      'a revoked Proxy (throws even on the object tag)',
       (): unknown => {
         const proxy = Proxy.revocable({}, {});
         proxy.revoke();
         return proxy.proxy;
       },
-      '[значение без текста]',
+      '[value without text]',
     ],
-  ])('%s — текст, а не TypeError', (_label, make, expected) => {
+  ])('%s gives a text, not a TypeError', (_label, make, expected) => {
     expect(describeThrown(make())).toBe(expected);
     expect(describeThrown(make(), 'message')).toBe(expected);
   });
 
-  it('обычная ошибка — «Имя: сообщение»; в форме message — только сообщение', () => {
-    expect(describeThrown(new TypeError('сломано'))).toBe('TypeError: сломано');
-    expect(describeThrown(new TypeError('сломано'), 'message')).toBe('сломано');
+  it('an ordinary error gives "Name: message"; in the message form only the message', () => {
+    expect(describeThrown(new TypeError('broken'))).toBe('TypeError: broken');
+    expect(describeThrown(new TypeError('broken'), 'message')).toBe('broken');
   });
 
-  it('строка, undefined, null, число, символ — как String()', () => {
+  it('a string, undefined, null, a number, a symbol behave like String()', () => {
     expect(
-      ['строка', undefined, null, 42, 10n, Symbol('метка')].map((value) => describeThrown(value)),
-    ).toEqual(['строка', 'undefined', 'null', '42', '10', 'Symbol(метка)']);
+      ['a string', undefined, null, 42, 10n, Symbol('label')].map((value) => describeThrown(value)),
+    ).toEqual(['a string', 'undefined', 'null', '42', '10', 'Symbol(label)']);
   });
 });

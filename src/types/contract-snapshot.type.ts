@@ -3,20 +3,20 @@ import type { ExtraFieldsPolicy } from './extra-fields-policy.type';
 import type { Shape } from './shape.type';
 import type { WireValue } from './wire-value.type';
 
-/** Один контракт в снимке стороны. */
+/** One contract in a side's snapshot. */
 export interface ContractSnapshot {
   readonly role: ContractRole;
-  /** `MAJOR.MINOR[.PATCH]`: мажор — граница, через которую читатель отказывает. */
+  /** `MAJOR.MINOR[.PATCH]`: the major is the boundary across which the reader rejects. */
   readonly version: string;
-  /** Поле версии в payload; `null` — версия на проводе не едет (контракт снят с TypeScript). */
+  /** The version field in the payload; `null` means the version does not travel on the wire (a contract taken from TypeScript). */
   readonly versionField: string | null;
-  /** Версия, которой читатель считает payload без поля версии; `null` — такой payload отвергается. */
+  /** The version the reader assumes for a payload without a version field; `null` means such a payload is rejected. */
   readonly legacyVersion: string | null;
-  /** Что сторона-писатель делает с полями вне формы: отвергает при записи или пропускает на провод. */
+  /** What the writer side does with fields outside the shape: rejects them on write or passes them to the wire. */
   readonly extraFields: ExtraFieldsPolicy;
   readonly shape: Shape;
-  /** Значения на проводе по путям (`queue`, `keys.lock`). */
+  /** Wire values by path (`queue`, `keys.lock`). */
   readonly wire: Readonly<Record<string, WireValue>>;
-  /** Образцы payload писателя: читатель обязан их принять. */
+  /** Writer payload examples: the reader must accept them. */
   readonly examples: readonly unknown[];
 }
