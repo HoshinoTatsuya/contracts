@@ -266,6 +266,38 @@ describe('exportTree', () => {
     );
     expect(left).toEqual([]);
   });
+
+  it.each([
+    // tar failed early and stopped reading its input: the write side saw EPIPE, but the reason is tar's.
+    ['EPIPE next to tar output: tar output wins', 'tar: unexpected EOF', 'tar: unexpected EOF'],
+    // No tar output at all (no binary, killed): the spawn error is the only reason there is.
+    ['spawn error without tar output: the spawn error', '', 'spawnSync tar EPIPE'],
+  ])('tar failed, %s', (_title, stderr, reason) => {
+    const realSpawn = childProcess.spawnSync;
+    const spawn = jest.spyOn(childProcess, 'spawnSync').mockImplementation(((
+      command: string,
+      args: readonly string[],
+      options: object,
+    ) =>
+      command === 'tar'
+        ? {
+            pid: 1,
+            output: [],
+            stdout: Buffer.alloc(0),
+            stderr: Buffer.from(stderr),
+            status: 2,
+            signal: null,
+            error: Object.assign(new Error('spawnSync tar EPIPE'), { code: 'EPIPE' }),
+          }
+        : realSpawn(command, args, options)) as typeof childProcess.spawnSync);
+    let exported: unknown;
+    try {
+      exported = outcome(() => exportTree(repo, sha));
+    } finally {
+      spawn.mockRestore();
+    }
+    expect(exported).toBe(`${UNAVAILABLE} (git:<root>/repo#<sha>): tar -x: ${reason}`);
+  });
 });
 
 describe('deployed revision record', () => {

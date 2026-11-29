@@ -26,10 +26,15 @@ export function exportTree(repo: string, ref: string): ExportedTree {
   const unpack = spawnSync('tar', ['-x', '-C', dir], { input: archive, maxBuffer: 64 * 1024 * 1024 });
   if (unpack.status !== 0) {
     rmSync(dir, { recursive: true, force: true });
-    throw new PeerSnapshotUnavailableError(
-      label,
-      `tar -x: ${unpack.error?.message ?? unpack.stderr.toString('utf8').trim()}`,
-    );
+    // tar's own reason first: a tar that fails early stops reading its input, and the write side then
+    // sees EPIPE, which would hide why tar failed. The spawn error is the reason only when tar said nothing
+    // (no tar binary, killed before writing).
+    const stderr = unpack.stderr?.toString('utf8').trim() ?? '';
+    const reason =
+      stderr !== ''
+        ? stderr
+        : (unpack.error?.message ?? `exited with code ${unpack.status ?? unpack.signal}`);
+    throw new PeerSnapshotUnavailableError(label, `tar -x: ${reason}`);
   }
   return {
     dir,
