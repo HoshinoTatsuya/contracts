@@ -210,7 +210,17 @@ describe('the built package at a consumer: the engine by the installed typescrip
         symlinkSync(realpathSync(join(ROOT, 'node_modules', alias)), join(modules, 'typescript'), 'dir');
       });
       const child = runIn(dir, SCRIPT);
-      expect({ status: child.status, stderr: child.stderr }).toEqual({ status: 0, stderr: '' });
+      // The TypeScript 7 API spawns its compiler with stderr inherited and stops it with a kill on close();
+      // the compiler sometimes prints exactly "context canceled" while shutting down (seen on Linux CI). That
+      // line is the compiler's, not ours, and only that exact line is tolerated, only on TypeScript 7.
+      const stderr = version.startsWith('7.')
+        ? child.stderr
+            .split('\n')
+            .filter((line) => line !== 'context canceled')
+            .join('\n')
+            .trim()
+        : child.stderr;
+      expect({ status: child.status, stderr }).toEqual({ status: 0, stderr: '' });
       expect(JSON.parse(child.stdout)).toEqual({
         ...EXPECTED,
         compiler: { api: version.startsWith('7.') ? 'native' : 'classic', version },

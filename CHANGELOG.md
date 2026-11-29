@@ -19,6 +19,8 @@ All notable changes to this package are documented here. The format follows
 ### Fixed
 - `exportTree`: when `tar -x` fails early it stops reading the archive, and the write side gets EPIPE. The error now carries tar's own message; the spawn error is used only when tar printed nothing. Before, the reason depended on timing (seen on Linux CI) and could be a bare `spawnSync tar EPIPE`.
 
+- README: on TypeScript 7 the compiler may print `context canceled` to the inherited stderr when it is stopped; documented as a limitation (it is the compiler's line).
+
 ### Migration
 - Rebuild the committed snapshot with `CONTRACTS_UPDATE=1` (or `contracts snapshot`) after upgrading: snapshots that contain opaque nodes change content.
 - Rebuild the other side's snapshot with the same library version before comparing in `mirror` mode: a peer snapshot written by 0.4.x carries the old `semantics` texts and shows a difference on such nodes.

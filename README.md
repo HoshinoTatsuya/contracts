@@ -663,6 +663,8 @@ Limits:
   (`FINDING_CODE`, exit codes, error classes) are stable and language-independent;
 * Windows: the formatter launch through `cmd.exe` is verified with a cmd.exe + MSVCRT model on POSIX, not
   on real Windows (no Windows runner in CI); TypeScript 7 virtual tsconfig paths on Windows are not verified;
+* TypeScript 7: the compiler process inherits stderr, and when `dispose()` stops it, it may print the line
+  `context canceled` there. The line comes from the compiler, not from this package, and does not mean a failure;
 * TypeScript 7.2 and newer: the API is marked unstable; an unknown shape is a refusal listing what is
   missing (or the `@typescript/typescript6` fallback);
 * deployed-revision fetch by hash: verified with a local bare repository and `git daemon`, not against
