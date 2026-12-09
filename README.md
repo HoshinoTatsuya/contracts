@@ -404,7 +404,9 @@ Any failure (no file, no revision, the clone failed, an unknown format, a snapsh
 before 0.2.0) is a `PeerSnapshotUnavailableError`, CLI exit code **2 "NOT CHECKED"**. git runs without a
 shell and without password prompts (`GIT_TERMINAL_PROMPT=0`, empty `GIT_ASKPASS`, ssh `BatchMode=yes`
 unless you set your own `GIT_SSH_COMMAND`), with a deadline for the WHOLE retrieval (`timeoutMs`): each
-git call gets the remainder. A revision, URL or path starting with `-` is refused before git runs, and
+git call gets the remainder. git also runs without the caller's repository variables (`GIT_DIR`,
+`GIT_WORK_TREE`, `GIT_INDEX_FILE` and the rest of `git rev-parse --local-env-vars`; `git -c` style
+configuration is kept), so the CLI and the gate are safe to call from a git hook, including one of a worktree. A revision, URL or path starting with `-` is refused before git runs, and
 positional arguments are separated with `--end-of-options`. Relative paths are resolved from the CLI's
 working directory, and from `root` in the gate. `parsePeerSource(text)` and `describeSource(source)`
 convert between the CLI string and the object.

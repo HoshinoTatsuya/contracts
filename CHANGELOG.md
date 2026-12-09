@@ -4,6 +4,11 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the package uses
 [Semantic Versioning](https://semver.org/) with the pre-1.0 rule that a breaking change bumps the minor.
 
+## [0.5.1] — 2026-12-09
+
+### Fixed
+- **git sources run from a git hook of a worktree no longer touch the hook's repository.** git exports `GIT_DIR=<repo>/.git/worktrees/<name>` to hooks, and the library's git calls inherited it. A `clone` source (and a `deployed` source with a URL) ran `git init` in its temporary directory against that repository instead: the developer's repository became bare (`core.bare=true`, after which every command there failed with "this operation must be run in a work tree"), and the fetch went into it. A `git` source and `exportTree` read the hook's repository rather than the one named (`GIT_DIR` wins over `git -C`), so the comparison could run against the wrong snapshot. git now runs without the repository-locating variables of `git rev-parse --local-env-vars` (`GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_COMMON_DIR`, `GIT_OBJECT_DIRECTORY`…); `git -c` style configuration (`GIT_CONFIG_PARAMETERS`, `GIT_CONFIG_COUNT` with its key/value pairs) is kept, as git itself keeps it for submodules.
+
 ## [0.5.0] — 2026-11-29
 
 > Minor version: all texts are now English, and some of them are parsed or stored (see Migration). Before 1.0 a breaking change bumps the minor version.

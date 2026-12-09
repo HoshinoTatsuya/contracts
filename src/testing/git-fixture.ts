@@ -2,9 +2,12 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
+import { gitEnvironment } from '../sources/git-environment';
+
 /**
  * A temporary git repository for specs: without the global author config, without
- * commit signing and without a password prompt: the same on any machine and in CI.
+ * commit signing and without a password prompt: the same on any machine and in CI. The environment is
+ * `gitEnvironment`'s: a suite run from a git hook must not reach the hook's repository through `GIT_DIR`.
  */
 export const gitFixture = {
   init(dir: string): void {
@@ -23,7 +26,7 @@ export const gitFixture = {
         'commit.gpgsign=false',
         ...args,
       ],
-      { cwd: dir, encoding: 'utf8', env: { ...process.env, GIT_TERMINAL_PROMPT: '0' }, timeout: 30_000 },
+      { cwd: dir, encoding: 'utf8', env: gitEnvironment(process.env), timeout: 30_000 },
     ).trim();
   },
   /** Write the files and commit; return the full commit hash. */

@@ -1,6 +1,6 @@
 {
   "name": "@hoshinotatsuya/contracts",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Executable contracts between independently deployed repositories: deterministic schema snapshots from Zod or TypeScript, directional writer-to-reader compatibility checked against the other side's deployed revision, versioned payloads with tolerant reads, a Jest gate and a CLI.",
   "keywords": [
     "contract",

@@ -221,7 +221,7 @@ describe('fetch by a commit hash that is not a branch tip (a local bare reposito
   const old = gitFixture.commit(work, { 'c.json': peerSnapshot('1.0.0') }, 'one');
   gitFixture.commit(work, { 'c.json': peerSnapshot('1.1.0') }, 'two');
   const bare = join(root, 'sha-bare.git');
-  childProcess.execFileSync('git', ['clone', '-q', '--bare', work, bare], { timeout: 30_000 });
+  gitFixture.git(root, ['clone', '-q', '--bare', work, bare]);
   const url = `file://${bare}`;
   const withProtocol = <T>(version: string | undefined, action: () => T): T => {
     const keys = ['GIT_CONFIG_COUNT', 'GIT_CONFIG_KEY_0', 'GIT_CONFIG_VALUE_0'] as const;
@@ -260,20 +260,14 @@ describe('fetch by a commit hash that is not a branch tip (a local bare reposito
   });
 
   it('protocol v0 with uploadpack.allowReachableSHA1InWant=true: the snapshot of that revision', () => {
-    childProcess.execFileSync('git', ['-C', bare, 'config', 'uploadpack.allowReachableSHA1InWant', 'true']);
+    gitFixture.git(root, ['-C', bare, 'config', 'uploadpack.allowReachableSHA1InWant', 'true']);
     try {
       const document = withProtocol('0', () =>
         loadPeerSnapshot({ kind: 'clone', url, ref: old, path: 'c.json' }, { timeoutMs: 30_000 }),
       );
       expect(document.contracts.c?.version).toBe('1.0.0');
     } finally {
-      childProcess.execFileSync('git', [
-        '-C',
-        bare,
-        'config',
-        '--unset',
-        'uploadpack.allowReachableSHA1InWant',
-      ]);
+      gitFixture.git(root, ['-C', bare, 'config', '--unset', 'uploadpack.allowReachableSHA1InWant']);
     }
   });
 });
