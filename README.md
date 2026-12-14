@@ -742,6 +742,10 @@ never starts one Jest worker per core; run a single spec directly with
 `node_modules/.bin/jest --maxWorkers=2 <path>`. `test:consumers` installs the packed package and the
 listed typescript versions from the registry.
 
+## Security
+
+Report vulnerabilities privately, as described in [SECURITY.md](./SECURITY.md); please do not open a public issue for one.
+
 ## License
 
 [MIT](LICENSE) © 2026 Hoshino Tatsuya

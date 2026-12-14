@@ -4,6 +4,13 @@ All notable changes to this package are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the package uses
 [Semantic Versioning](https://semver.org/) with the pre-1.0 rule that a breaking change bumps the minor.
 
+## [0.5.2] — 2026-12-14
+
+### Documentation
+
+- `SECURITY.md`: how to report a vulnerability privately (a GitHub private security advisory), what to
+  expect and which versions get fixes; both READMEs link it.
+
 ## [0.5.1] — 2026-12-09
 
 ### Fixed
